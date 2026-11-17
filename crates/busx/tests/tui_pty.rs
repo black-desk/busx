@@ -1,11 +1,4 @@
 // SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
-// SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
-// SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
-// SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
-// SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
-// SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
-// SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
-// SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -397,6 +390,7 @@ fn interface_layout_and_subobject_navigation() {
     open_interface(&mut p);
     snapshot("interface_80x24", &p);
     text(&mut p, "n");
+    wait(&mut p, "org.busx.Test › /org/busx/Test › org.busx.Test");
     filter(&mut p, "/sub");
     key(&mut p, KeyCode::Down);
     key(&mut p, KeyCode::Enter);
@@ -1556,8 +1550,11 @@ fn many_objects_and_unrelated_interface_names_remain_distinguishable() {
         key(&mut p, KeyCode::Up);
     }
     key(&mut p, KeyCode::Down);
-    p.wait_for(|s| s.lines().nth(1) == Some(" ^ org.example.UnrelatedNamespace"))
-        .unwrap();
+    p.wait_for(|s| {
+        s.lines().nth(1)
+            == Some(" ^ org.busx.UiFixture › /org/busx/Ui › org.example.UnrelatedNamespace")
+    })
+    .unwrap();
     snapshot("many_objects_and_interfaces_80x24", &p);
     key(&mut p, KeyCode::Enter);
     wait(&mut p, "foreign-interface");
