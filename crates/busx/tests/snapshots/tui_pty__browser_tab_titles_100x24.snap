@@ -3,7 +3,7 @@ source: crates/busx/tests/tui_pty.rs
 expression: "lines.join(\"\\n\")"
 ---
  1 🔍  …busx.Test ×  2 🔍  …example.Test ×                                                          +
- ^ /
+ ^ org.example.Test › /
 ┌Navigation─────────────┐┌Object───────────────────────────────────────────────────────────────────┐
 │> ▾ /                  ││/                                                                        │
 │   ▾ /org              ││                                                                         │

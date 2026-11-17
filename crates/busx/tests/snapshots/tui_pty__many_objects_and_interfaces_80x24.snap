@@ -3,7 +3,7 @@ source: crates/busx/tests/tui_pty.rs
 expression: "lines.join(\"\\n\")"
 ---
  1 🔍  …UiFixture ×                                                            +
- ^ org.example.UnrelatedNamespace
+ ^ org.busx.UiFixture › /org/busx/Ui › org.example.UnrelatedNamespace
 ┌Navigation─────────────┐┌─────────────────────────────────────────────────────┐
 │     ▾ /Ui             ││ Properties 1  Methods 1  Signals 1                  │
 │>     @ org.example.Un…││  Name              Type   Mode Value                │
