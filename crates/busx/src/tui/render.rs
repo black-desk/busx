@@ -268,7 +268,7 @@ fn services(
             let text = if wide {
                 format!(
                     "{}  {:>7}  {:>13}",
-                    pad(&service.name, name_width.saturating_sub(2)),
+                    pad_tail(&service.name, name_width.saturating_sub(2)),
                     service
                         .pid
                         .map(|pid| pid.to_string())
@@ -276,7 +276,7 @@ fn services(
                     truncate(service.process.as_deref().unwrap_or("-"), 13)
                 )
             } else {
-                service.name.clone()
+                tail(&service.name, (inner.width as usize).saturating_sub(2))
             };
             (index, text)
         })
@@ -419,7 +419,7 @@ fn navigation(
                     let indent = " ".repeat(object.depth + 1);
                     let name = &object.interfaces[interface];
                     let available = (items.width as usize).saturating_sub(indent.len() + 4);
-                    format!("{indent}@ {}", truncate(name, available))
+                    format!("{indent}@ {}", tail(name, available))
                 }
             };
             (index, text)
@@ -1324,10 +1324,16 @@ fn result_text(
 
 fn breadcrumb(context: &Context, width: usize) -> String {
     if context.object.is_empty() {
-        return truncate(&context.service, width);
+        return tail(&context.service, width);
     }
     if context.interface.is_empty() {
-        return truncate(&format!("{} › {}", context.service, context.object), width);
+        let full = format!("{} › {}", context.service, context.object);
+        if Line::raw(full.as_str()).width() <= width {
+            return full;
+        }
+        let service = tail(&context.service, width / 3);
+        let path_width = width.saturating_sub(Line::raw(service.as_str()).width() + 3);
+        return format!("{service} › {}", tail(&context.object, path_width));
     }
     let full = format!(
         "{} › {} › {}",
@@ -1336,8 +1342,8 @@ fn breadcrumb(context: &Context, width: usize) -> String {
     if Line::raw(full.as_str()).width() <= width {
         return full;
     }
-    let service = truncate(&context.service, width / 3);
-    let interface = truncate(&context.interface, width / 4);
+    let service = tail(&context.service, width / 3);
+    let interface = tail(&context.interface, width / 4);
     let path_width = width.saturating_sub(
         Line::raw(service.as_str()).width() + Line::raw(interface.as_str()).width() + 6,
     );
@@ -1393,6 +1399,17 @@ fn pad(text: &str, width: usize) -> String {
     format!("{text}{}", " ".repeat(padding))
 }
 
+/// Like [`pad`], but keep the end of the text. D-Bus names are reverse-DNS,
+/// so their leftmost labels are shared prefixes and the distinguishing part
+/// sits at the end.
+fn pad_tail(text: &str, width: usize) -> String {
+    let text = tail(text, width);
+    let padding = width.saturating_sub(Line::raw(text.as_str()).width());
+    format!("{text}{}", " ".repeat(padding))
+}
+
+/// Truncate from the left, keeping the last `width` display columns and
+/// marking the cut with a leading `…`.
 fn tail(text: &str, width: usize) -> String {
     if Line::raw(text).width() <= width {
         return text.into();

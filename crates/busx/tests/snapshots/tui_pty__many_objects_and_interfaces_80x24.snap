@@ -1,26 +1,27 @@
 ---
 source: crates/busx/tests/tui_pty.rs
+assertion_line: 214
 expression: "lines.join(\"\\n\")"
 ---
  1 🔍  …UiFixture ×                                                            +
  ^ org.busx.UiFixture › /org/busx/Ui › org.example.UnrelatedNamespace
 ┌Navigation─────────────┐┌─────────────────────────────────────────────────────┐
 │     ▾ /Ui             ││ Properties 1  Methods 1  Signals 1                  │
-│>     @ org.example.Un…││  Name              Type   Mode Value                │
+│>     @ …latedNamespace││  Name              Type   Mode Value                │
 │      ▸ /child_0       ││> Ready             b      r    true                 │
-│       @ org.example.U…││                                                     │
+│       @ …atedNamespace││                                                     │
 │      ▸ /child_1       ││                                                     │
-│       @ org.example.U…││                                                     │
+│       @ …atedNamespace││                                                     │
 │      ▸ /child_10      │└─────────────────────────────────────────────────────┘
-│       @ org.example.U…│┌Ready────────────────────────────────────────────────┐
+│       @ …atedNamespace│┌Ready────────────────────────────────────────────────┐
 │      ▸ /child_11      ││b · r                                                │
-│       @ org.example.U…││Current  true                                        │
+│       @ …atedNamespace││Current  true                                        │
 │      ▸ /child_2       ││ Read   Watch   Copy command                         │
-│       @ org.example.U…││                                                     │
+│       @ …atedNamespace││                                                     │
 │      ▸ /child_3       ││                                                     │
-│       @ org.example.U…││                                                     │
+│       @ …atedNamespace││                                                     │
 │      ▸ /child_4       ││                                                     │
-│       @ org.example.U…││                                                     │
+│       @ …atedNamespace││                                                     │
 │      ▸ /child_5       ││                                                     │
 │/ object · @ interface ││                                                     │
 └───────────────────────┘└─────────────────────────────────────────────────────┘
