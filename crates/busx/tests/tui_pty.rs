@@ -299,6 +299,11 @@ fn service_list_layout_and_small_terminal() {
     p.wait_for(|s| s.lines().count() == 12 && s.contains("Name") && s.contains("? help"))
         .unwrap();
     snapshot("services_64x12", &p);
+    // Narrow service rows keep the distinguishing end of long names.
+    p.resize(40, 12).unwrap();
+    text(&mut p, "G");
+    p.wait_for(|s| s.contains('…') && s.contains("FiftyFour") && !s.contains("TestServiceName"))
+        .unwrap();
     p.resize(64, 8).unwrap();
     wait(&mut p, "Terminal too small");
     snapshot("terminal_too_small", &p);
@@ -1403,7 +1408,7 @@ fn mouse_selection_inputs_and_wheel_keep_focus_at_the_pointer_target() {
     wait(&mut p, "beYZ!ta");
     assert!(p.contains("alXpha"));
     assert!(started.try_recv().is_err());
-    let (x, y) = location(&p, "@ org.busx.U");
+    let (x, y) = location(&p, "@ …busx.UiFixture");
     p.mouse_click(x, y, MouseButton::Left).unwrap();
     p.mouse_click(x, y, MouseButton::Left).unwrap();
     wait(&mut p, "h/l fold");

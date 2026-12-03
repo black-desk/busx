@@ -1,5 +1,6 @@
 ---
 source: crates/busx/tests/tui_pty.rs
+assertion_line: 214
 expression: "lines.join(\"\\n\")"
 ---
  1 Custom ×                                                                   +
@@ -18,7 +19,7 @@ expression: "lines.join(\"\\n\")"
 │  org.busx.ScrollK                                      <PID>      <FIXTURE>  │
 │  org.busx.ScrollL                                      <PID>      <FIXTURE>  │
 │  org.busx.Test                                         <PID>      <FIXTURE>  │
-│  org.busx.TestServiceNameThatIsIntentionallyVeryLo…    <PID>      <FIXTURE>  │
+│  …LongSoItExceedsTheNameColumnWidthLimitOfFiftyFour    <PID>      <FIXTURE>  │
 │  org.freedesktop.DBus                                  <PID>    dbus-daemon  │
 │  :1.0                                                  <PID>      <FIXTURE>  │
 │  :1.1                                                  <PID>           busx  │

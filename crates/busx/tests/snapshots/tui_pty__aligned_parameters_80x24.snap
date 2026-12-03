@@ -1,5 +1,6 @@
 ---
 source: crates/busx/tests/tui_pty.rs
+assertion_line: 214
 expression: "lines.join(\"\\n\")"
 ---
  1 🔍  …UiFixture ×                                                            +
@@ -9,8 +10,8 @@ expression: "lines.join(\"\\n\")"
 │   ▾ /org              ││  Method            In       Out                     │
 │    ▾ /busx            ││> DelayedEcho       ss       s                       │
 │     ▾ /Ui             ││                                                     │
-│>     @ org.busx.UiFix…││                                                     │
-│      @ org.example.Un…││                                                     │
+│>     @ …busx.UiFixture││                                                     │
+│      @ …latedNamespace││                                                     │
 │      ▸ /child_0       │└─────────────────────────────────────────────────────┘
 │      ▸ /child_1       │┌DelayedEcho──────────────────────────────────────────┐
 │      ▸ /child_10      ││In: ss · Out: s                                      │
