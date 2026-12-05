@@ -189,14 +189,14 @@ is `0` on success, `1` on failure; piping into `less`/`head` does not panic
   tab's watch and returns it to the service list; other tabs keep their buses,
   inputs, results, and subscriptions. Failed or cancelled connections preserve
   the current page. Service-list tabs are named `Session`, `System`, or
-  `Custom`; browsing tabs use a magnifying glass and a shortened service name,
-  e.g. `🔍 …NetworkManager`, and listening tabs use `👁️ …volume`. The ellipsis
-  marks omitted context; full names remain in the page context. Namespaces
-  expand only as needed to distinguish services, and same-named listeners add
-  their service, e.g. `👁️ …Player:volume`. A bus suffix appears when otherwise
-  identical titles belong to different buses. The `Bus▾` menu shows the current
-  tab's selected bus. Tab widths follow their labels; long titles are clipped,
-  and overflow keeps the active tab visible.
+  `Custom`; browsing tabs use a magnifying glass and the full service name, e.g.
+  `🔍 org.freedesktop.NetworkManager`, and listening tabs use the member name,
+  e.g. `👁️ volume`, adding the service when the same member is watched on
+  another service, e.g. `👁️ org.freedesktop.Player:volume`. A bus suffix appears
+  when otherwise identical titles belong to different buses. The `Bus▾` menu
+  shows the current tab's selected bus. Tab widths follow their labels; when the
+  strip overflows, tabs share the width equally and long names are truncated
+  from the left with a leading `…`.
 - **Mouse interaction**: the `^` control at the left of the context row goes up
   one visible level. Wide browsers return to the service list; narrow member
   views return to navigation first. Leaving a watch stops its subscription. The

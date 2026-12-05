@@ -1,8 +1,9 @@
 ---
 source: crates/busx/tests/tui_pty.rs
+assertion_line: 207
 expression: "lines.join(\"\\n\")"
 ---
- 1 🔍  …Test ×                                                                 +
+ 1 🔍  org.busx.Test ×                                                         +
  ^ org.busx.Test › /org/busx/Test › org.busx.Test
 ┌Navigation─────────────┐┌─────────────────────────────────────────────────────┐
 │  ▾ /                  ││ Properties 4  Methods 10  Signals 0                 │

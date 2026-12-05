@@ -1,8 +1,9 @@
 ---
 source: crates/busx/tests/tui_pty.rs
+assertion_line: 207
 expression: "lines.join(\"\\n\")"
 ---
- 1 👁  …volume ×                                                               +
+ 1 👁  volume ×                                                                +
  ^ org.busx.Test › /org/busx/Test › org.busx.Test
 ┌volume · RUN · 0 events───────────────────────────────────────────────────────┐
 │Waiting for events...                                                         │
