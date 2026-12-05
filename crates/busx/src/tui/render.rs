@@ -971,26 +971,116 @@ fn watch_view(
     }
 }
 
-/// Keep the active tab visible even when there are more tabs than terminal
-/// columns. Tab numbers remain absolute when the strip scrolls horizontally.
+/// Width of the fixed parts of a tab: `" {number} "`, the optional icon and
+/// its space, and the close button `" × "`.
+fn tab_chrome_width(index: usize, title: &TabTitle) -> usize {
+    let number = (index + 1).to_string();
+    let mut width = 1 + Line::raw(number.as_str()).width() + 1;
+    if !title.icon.is_empty() {
+        width += Line::raw(title.icon).width() + 1;
+    }
+    width + 3
+}
+
+/// Natural tab width before any equal-width shrinking.
+fn tab_natural_width(index: usize, title: &TabTitle) -> usize {
+    tab_chrome_width(index, title) + Line::raw(title.name.as_str()).width()
+}
+
+/// Render one tab in `rect`, truncating only the name from the left.
+fn render_tab(
+    frame: &mut Frame,
+    rect: Rect,
+    index: usize,
+    title: &TabTitle,
+    state: &State,
+    targets: &mut Vec<(Rect, ClickTarget)>,
+) {
+    let style = if index == state.active_tab {
+        selected()
+    } else {
+        Style::default().fg(MUTED)
+    };
+    frame.render_widget(Paragraph::new("").style(style), rect);
+    let title_width = rect.width.saturating_sub(3);
+    let fixed = tab_chrome_width(index, title).saturating_sub(3);
+    let name_width = (title_width as usize).saturating_sub(fixed);
+    let name = tail(&title.name, name_width);
+    let number = (index + 1).to_string();
+    let text = if title.icon.is_empty() {
+        format!(" {number} {name}")
+    } else {
+        format!(" {number} {} {name}", title.icon)
+    };
+    let title_rect = Rect::new(rect.x, rect.y, title_width, 1);
+    frame.render_widget(Paragraph::new(text).style(style), title_rect);
+    targets.push((title_rect, ClickTarget::Tab(index)));
+    let close_rect = Rect::new(rect.x + title_width, rect.y, rect.width.min(3), 1);
+    frame.render_widget(Paragraph::new(" × ").style(style), close_rect);
+    targets.push((close_rect, ClickTarget::CloseTab(index)));
+}
+
+/// Tab widths follow their labels without a per-tab cap. When the natural
+/// widths do not fit, all tabs share the available width equally; only when
+/// that would leave no room for the tab chrome does the strip scroll
+/// horizontally to keep the active tab visible.
 fn tab_bar(frame: &mut Frame, area: Rect, state: &State, targets: &mut Vec<(Rect, ClickTarget)>) {
     let new_tab = Rect::new(area.right().saturating_sub(3), area.y, 3, 1);
     frame.render_widget(Paragraph::new(" + ").style(active()), new_tab);
     targets.push((new_tab, ClickTarget::NewTab));
-    let available = new_tab.x.saturating_sub(area.x + 2) as usize;
-    let titles: Vec<_> = state
-        .tab_titles()
-        .iter()
-        .enumerate()
-        .map(|(index, title)| format!(" {} {title}", index + 1))
+
+    let titles = state.tab_titles();
+    let count = titles.len();
+    if count == 0 {
+        return;
+    }
+    let full_available = new_tab.x.saturating_sub(area.x) as usize;
+    let natural: Vec<_> = (0..count)
+        .map(|index| tab_natural_width(index, &titles[index]))
         .collect();
-    let widths: Vec<_> = titles
+    let total: usize = natural.iter().sum();
+    let min_width = (0..count)
+        .map(|index| tab_chrome_width(index, &titles[index]) + 1)
+        .max()
+        .unwrap_or(0);
+    let equal = full_available / count;
+
+    if total <= full_available || equal >= min_width {
+        let widths = if total <= full_available {
+            natural
+        } else {
+            let mut widths = vec![equal; count];
+            let mut remainder = full_available % count;
+            for width in &mut widths {
+                if remainder > 0 {
+                    *width += 1;
+                    remainder -= 1;
+                }
+            }
+            widths
+        };
+        let mut x = area.x;
+        for (index, title) in titles.iter().enumerate() {
+            let width = widths[index] as u16;
+            render_tab(
+                frame,
+                Rect::new(x, area.y, width, 1),
+                index,
+                title,
+                state,
+                targets,
+            );
+            x += width;
+        }
+        return;
+    }
+
+    // Too many tabs for equal widths: scroll horizontally, keeping the active
+    // tab visible. Tab numbers remain absolute.
+    let available = new_tab.x.saturating_sub(area.x + 2) as usize;
+    let widths: Vec<_> = natural
         .iter()
-        .map(|title| {
-            (Line::raw(title.as_str()).width() + 3)
-                .min(28)
-                .min(available)
-        })
+        .map(|width| (*width).min(available))
         .collect();
     let mut first = 0;
     let mut end = state.active_tab + 1;
@@ -999,7 +1089,7 @@ fn tab_bar(frame: &mut Frame, area: Rect, state: &State, targets: &mut Vec<(Rect
         used -= widths[first];
         first += 1;
     }
-    while end < titles.len() && used + widths[end] <= available {
+    while end < count && used + widths[end] <= available {
         used += widths[end];
         end += 1;
     }
@@ -1010,24 +1100,17 @@ fn tab_bar(frame: &mut Frame, area: Rect, state: &State, targets: &mut Vec<(Rect
     }
     for (index, title) in titles.iter().enumerate().take(end).skip(first) {
         let width = widths[index] as u16;
-        let rect = Rect::new(x, area.y, width, 1);
-        let title_width = width.saturating_sub(3);
-        let title = truncate(title, title_width as usize);
-        let style = if index == state.active_tab {
-            selected()
-        } else {
-            Style::default().fg(MUTED)
-        };
-        frame.render_widget(Paragraph::new("").style(style), rect);
-        let title_rect = Rect::new(x, area.y, title_width, 1);
-        frame.render_widget(Paragraph::new(title).style(style), title_rect);
-        targets.push((title_rect, ClickTarget::Tab(index)));
-        let close_rect = Rect::new(x + title_width, area.y, width.min(3), 1);
-        frame.render_widget(Paragraph::new(" × ").style(style), close_rect);
-        targets.push((close_rect, ClickTarget::CloseTab(index)));
+        render_tab(
+            frame,
+            Rect::new(x, area.y, width, 1),
+            index,
+            title,
+            state,
+            targets,
+        );
         x += width;
     }
-    if end < state.tabs.len() && x < new_tab.x {
+    if end < count && x < new_tab.x {
         frame.render_widget(Paragraph::new("›"), Rect::new(x, area.y, 1, 1));
     }
 }

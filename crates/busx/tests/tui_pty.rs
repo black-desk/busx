@@ -605,13 +605,13 @@ fn tab_strip_overflow_keeps_active_tab_visible() {
     p.resize(100, 12).unwrap();
     p.wait_for(|screen| {
         let header = screen.lines().next().unwrap();
-        header.contains("10 Custom") && header.matches('×').count() == 7
+        header.contains("10") && header.contains('…') && header.matches('×').count() == 10
     })
     .unwrap();
 }
 
 #[test]
-fn browser_titles_shorten_names_disambiguate_and_keep_mouse_targets_aligned() {
+fn browser_titles_show_full_names_and_keep_mouse_targets_aligned() {
     let bus = testbus::bus_owned();
     let _other = Builder::address(bus.address.as_str())
         .unwrap()
@@ -625,23 +625,20 @@ fn browser_titles_shorten_names_disambiguate_and_keep_mouse_targets_aligned() {
     open_service(&mut p, SERVICE);
     let header = p.screen_contents().lines().next().unwrap().to_string();
     assert!(
-        header.contains('🔍') && header.contains("…Test"),
+        header.contains('🔍') && header.contains("org.busx.Test") && !header.contains('…'),
         "{header}"
     );
-    assert!(
-        !header.contains("org.busx.Test") && !header.contains("· Custom"),
-        "{header}"
-    );
+    assert!(!header.contains("· Custom"), "{header}");
     text(&mut p, "t");
     open_service(&mut p, "org.example.Test");
     p.wait_for(|screen| {
         let header = screen.lines().next().unwrap();
-        header.contains("…busx.Test") && header.contains("…example.Test")
+        header.contains("org.busx.Test") && header.contains("org.example.Test")
     })
     .unwrap();
     let header = p.screen_contents().lines().next().unwrap().to_string();
-    assert!(header.contains("…busx.Test ×"), "{header}");
-    assert!(header.contains("…example.Test ×"), "{header}");
+    assert!(header.contains("org.busx.Test ×"), "{header}");
+    assert!(header.contains("org.example.Test ×"), "{header}");
     snapshot("browser_tab_titles_100x24", &p);
     // The emoji occupies two terminal columns. Closing the inactive tab must
     // still hit its own close button and keep the other browser open.
@@ -650,9 +647,7 @@ fn browser_titles_shorten_names_disambiguate_and_keep_mouse_targets_aligned() {
     p.mouse_click(close_x, 0, MouseButton::Left).unwrap();
     p.wait_for(|screen| {
         let header = screen.lines().next().unwrap();
-        header.contains("…Test")
-            && !header.contains("…example.Test")
-            && !header.contains("…busx.Test")
+        header.contains("org.example.Test") && !header.contains("org.busx.Test")
     })
     .unwrap();
     filter(&mut p, "org.example.UnrelatedNamespace");
@@ -687,7 +682,7 @@ fn watch_titles_mark_listening_and_disambiguate_same_named_members() {
     start_property_watch(&mut p);
     let header = p.screen_contents().lines().next().unwrap().to_string();
     assert!(
-        header.contains('👁') && header.contains("…volume"),
+        header.contains('👁') && header.contains("volume"),
         "{header}"
     );
     assert!(
@@ -698,7 +693,7 @@ fn watch_titles_mark_listening_and_disambiguate_same_named_members() {
     wait(&mut p, "PAUSED DISPLAY");
     let header = p.screen_contents().lines().next().unwrap().to_string();
     assert!(
-        header.contains('👁') && header.contains("…volume"),
+        header.contains('👁') && header.contains("volume"),
         "{header}"
     );
     text(&mut p, "t");
@@ -706,13 +701,13 @@ fn watch_titles_mark_listening_and_disambiguate_same_named_members() {
     p.wait_for(|screen| {
         let header = screen.lines().next().unwrap();
         header.matches('👁').count() == 2
-            && header.contains("…Test:volume")
-            && header.contains("…ScrollA:volume")
+            && header.contains("org.busx.Test:volume")
+            && header.contains("org.busx.ScrollA:volume")
     })
     .unwrap();
     let header = p.screen_contents().lines().next().unwrap().to_string();
-    assert!(header.contains("…Test:volume ×"), "{header}");
-    assert!(header.contains("…ScrollA:volume ×"), "{header}");
+    assert!(header.contains("org.busx.Test:volume ×"), "{header}");
+    assert!(header.contains("org.busx.ScrollA:volume ×"), "{header}");
     snapshot("watch_tab_titles_100x24", &p);
     let header = p.screen_contents().lines().next().unwrap().to_string();
     let close_x = header.chars().position(|ch| ch == '×').unwrap() as u16;
@@ -720,7 +715,7 @@ fn watch_titles_mark_listening_and_disambiguate_same_named_members() {
     p.wait_for(|screen| {
         let header = screen.lines().next().unwrap();
         header.matches('👁').count() == 1
-            && header.contains("…volume")
+            && header.contains("volume")
             && !header.contains("ScrollA:volume")
     })
     .unwrap();
@@ -789,7 +784,7 @@ fn session_and_system_tabs_keep_independent_buses_and_watches() {
     open_service(&mut p, SERVICE);
     p.wait_for(|screen| {
         let header = screen.lines().next().unwrap();
-        header.contains("…Test · System") && header.contains("…Test · Session")
+        header.contains("org.busx.Test · System") && header.contains("org.busx.Test · Session")
     })
     .unwrap();
     text(&mut p, "q");
@@ -1416,7 +1411,7 @@ fn mouse_selection_inputs_and_wheel_keep_focus_at_the_pointer_target() {
     assert!(p.contains("beYZ!ta"));
     let header = p.screen_contents().lines().next().unwrap().to_string();
     assert!(
-        header.contains("🔍") && header.contains("…UiFixture"),
+        header.contains("🔍") && header.contains("org.busx.UiFixture"),
         "{header}"
     );
     assert!(!header.contains("/Ui"), "{header}");

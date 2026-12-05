@@ -27,6 +27,14 @@ pub struct Context {
     pub interface: String,
 }
 
+/// A tab label before width-based truncation. `icon` is empty for the
+/// service-list tabs; `name` is the full service or member name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TabTitle {
+    pub icon: &'static str,
+    pub name: String,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Page {
     Services,
@@ -161,48 +169,21 @@ impl State {
         self.next_id
     }
 
-    /// Keep the shortest service suffix that distinguishes open contexts.
-    fn service_title(&self, service: &str, member: Option<&str>) -> String {
-        if service.starts_with(':') {
-            return service.into();
-        }
-        let parts: Vec<_> = service.split('.').collect();
-        for start in (0..parts.len()).rev() {
-            let suffix = parts[start..].join(".");
-            let ending = format!(".{suffix}");
-            let ambiguous = self
-                .tabs
-                .iter()
-                .filter(|tab| match member {
-                    Some(member) => {
-                        tab.title_page() == Page::Watch
-                            && tab
-                                .watch
-                                .as_ref()
-                                .is_some_and(|watch| watch.target.name() == member)
-                    }
-                    None => tab.title_page() == Page::Browser,
-                })
-                .filter_map(Tab::title_context)
-                .any(|context| {
-                    context.service != service
-                        && (context.service == suffix || context.service.ends_with(&ending))
-                });
-            if !ambiguous {
-                return format!("{}{suffix}", if start == 0 { "" } else { "…" });
-            }
-        }
-        service.into()
-    }
-
-    pub fn tab_titles(&self) -> Vec<String> {
+    /// Full tab labels; the tab bar owns all width-based truncation.
+    pub fn tab_titles(&self) -> Vec<TabTitle> {
         let titles: Vec<_> = self
             .tabs
             .iter()
             .map(|tab| match tab.title_page() {
-                Page::Services => tab.bus_name().into(),
+                Page::Services => TabTitle {
+                    icon: "",
+                    name: tab.bus_name().into(),
+                },
                 Page::Watch => tab.watch.as_ref().map_or_else(
-                    || "👁️".into(),
+                    || TabTitle {
+                        icon: "👁️",
+                        name: String::new(),
+                    },
                     |watch| {
                         let shared_member = self
                             .tabs
@@ -213,24 +194,25 @@ impl State {
                                 other.target.name() == watch.target.name()
                                     && other.context.service != watch.context.service
                             });
-                        let source = if shared_member {
-                            format!(
-                                "{}:",
-                                self.service_title(
-                                    &watch.context.service,
-                                    Some(watch.target.name())
-                                )
-                                .trim_start_matches('…')
-                            )
+                        let name = if shared_member {
+                            format!("{}:{}", watch.context.service, watch.target.name())
                         } else {
-                            String::new()
+                            watch.target.name().to_string()
                         };
-                        format!("👁️ …{source}{}", watch.target.name())
+                        TabTitle {
+                            icon: "👁️", name
+                        }
                     },
                 ),
                 _ => tab.browser.as_ref().map_or_else(
-                    || "🔍".into(),
-                    |browser| format!("🔍 {}", self.service_title(&browser.context.service, None)),
+                    || TabTitle {
+                        icon: "🔍",
+                        name: String::new(),
+                    },
+                    |browser| TabTitle {
+                        icon: "🔍",
+                        name: browser.context.service.clone(),
+                    },
                 ),
             })
             .collect();
@@ -241,10 +223,16 @@ impl State {
                 let tab = &self.tabs[index];
                 let shared_bus = tab.title_context().is_some()
                     && titles.iter().enumerate().any(|(other, candidate)| {
-                        other != index && candidate == title && self.tabs[other].bus != tab.bus
+                        other != index
+                            && candidate.icon == title.icon
+                            && candidate.name == title.name
+                            && self.tabs[other].bus != tab.bus
                     });
                 if shared_bus {
-                    format!("{title} · {}", tab.bus_name())
+                    TabTitle {
+                        icon: title.icon,
+                        name: format!("{} · {}", title.name, tab.bus_name()),
+                    }
                 } else {
                     title.clone()
                 }

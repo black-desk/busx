@@ -1,9 +1,9 @@
 ---
 source: crates/busx/tests/tui_pty.rs
-assertion_line: 214
+assertion_line: 207
 expression: "lines.join(\"\\n\")"
 ---
- 1 🔍  …UiFixture ×                                                            +
+ 1 🔍  org.busx.UiFixture ×                                                    +
  ^ org.busx.UiFixture › /org/busx/Ui › org.busx.UiFixture
 ┌Navigation─────────────┐┌─────────────────────────────────────────────────────┐
 │  ▾ /                  ││ Properties 1  Methods 1  Signals 1                  │
