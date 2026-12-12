@@ -903,11 +903,12 @@ fn session_and_system_tabs_keep_independent_buses_and_watches() {
     system_proxy.set_property("volume", 9.5f64).unwrap();
     session_proxy.set_property("volume", 6.25f64).unwrap();
     text(&mut p, "gt");
-    wait(&mut p, "6.25");
+    wait(&mut p, "<d 6.25>");
     wait(&mut p, "1 events");
-    assert!(!p.contains("9.5"));
+    // Include the variant type so timestamps such as 12:34:59.500 cannot match.
+    assert!(!p.contains("<d 9.5>"));
     assert!(!p.contains("Bus▾"));
-    wait(&mut p, "6.25");
+    wait(&mut p, "<d 6.25>");
     poll(|| property_subscriptions(&session_conn) == baseline + 1);
     text(&mut p, "gt");
     key(&mut p, KeyCode::Esc);
@@ -1078,7 +1079,7 @@ fn property_watch_runs_in_place_collects_in_background_and_cancels_on_close() {
     services(&mut p);
     proxy.set_property("volume", 3.25f64).unwrap();
     text(&mut p, "gt");
-    wait(&mut p, "3.25");
+    wait(&mut p, "<d 3.25>");
     wait(&mut p, "1 events");
     text(&mut p, "q");
     wait(&mut p, "Services (");
@@ -1099,9 +1100,9 @@ fn watch_pause_clear_stop_and_escape_restore_browser() {
     wait(&mut p, "PAUSED DISPLAY");
     proxy.set_property("volume", 4.25f64).unwrap();
     wait(&mut p, "1 events");
-    assert!(!p.contains("4.25"));
+    assert!(!p.contains("<d 4.25>"));
     text(&mut p, "p");
-    wait(&mut p, "4.25");
+    wait(&mut p, "<d 4.25>");
     text(&mut p, "x");
     wait(&mut p, "retained 0/1000");
     text(&mut p, "s");
@@ -1122,12 +1123,12 @@ fn watch_pause_clear_stop_and_escape_restore_browser() {
     wait(&mut p, "Waiting for events...");
     poll(|| property_subscriptions(&conn) == baseline + 1);
     proxy.set_property("volume", 6.75f64).unwrap();
-    wait(&mut p, "6.75");
+    wait(&mut p, "<d 6.75>");
     key(&mut p, KeyCode::Enter);
     wait(&mut p, "Opened in editor");
     poll(|| property_subscriptions(&conn) == baseline + 1);
     proxy.set_property("volume", 7.25f64).unwrap();
-    wait(&mut p, "7.25");
+    wait(&mut p, "<d 7.25>");
     wait(&mut p, "2 events");
     click_up(&mut p, 1);
     wait(&mut p, "Enter run");
