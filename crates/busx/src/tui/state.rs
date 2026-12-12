@@ -3,6 +3,7 @@
 // SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 // SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 // SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
+// SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -496,6 +497,7 @@ pub struct NavObject {
     pub path: String,
     pub depth: usize,
     pub interfaces: Vec<String>,
+    pub expandable: bool,
     pub expanded: bool,
 }
 
@@ -509,18 +511,19 @@ pub fn navigation_objects(root: ObjectNode, show_standard: bool) -> Vec<NavObjec
             }
             return;
         }
-        let expanded = !node.children.is_empty() || out.is_empty();
         let mut interfaces: Vec<_> = node
             .interfaces
             .into_iter()
             .filter(|name| show || !crate::dbus::introspect::is_standard_interface(name))
             .collect();
         interfaces.sort();
+        let expandable = !node.children.is_empty() || !interfaces.is_empty();
         out.push(NavObject {
             path: node.path,
             depth,
             interfaces,
-            expanded,
+            expandable,
+            expanded: true,
         });
         let mut children = node.children;
         children.sort_by(|left, right| left.path.cmp(&right.path));

@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
+// SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -411,7 +412,13 @@ fn navigation(
                     let name = object.path.rsplit('/').next().unwrap_or("");
                     format!(
                         "{indent}{} /{name}",
-                        if object.expanded { "▾" } else { "▸" }
+                        if !object.expandable {
+                            "·"
+                        } else if object.expanded {
+                            "▾"
+                        } else {
+                            "▸"
+                        }
                     )
                 }
                 NavRow::Interface(object, interface) => {
