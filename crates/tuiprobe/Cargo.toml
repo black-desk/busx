@@ -1,4 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
+# SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 #
 # SPDX-License-Identifier: MIT
 
@@ -16,6 +17,7 @@ categories = ["development-tools::testing", "command-line-interface"]
 [dependencies]
 alacritty_terminal = "0.26"
 portable-pty = "0.9"
+regex = "1"
 vte = "0.15"
 
 [dev-dependencies]

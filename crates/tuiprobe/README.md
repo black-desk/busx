@@ -1,5 +1,6 @@
 <!--
 SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
+SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 SPDX-License-Identifier: MIT
 -->
 
@@ -115,6 +116,51 @@ let mut probe = TuiProbe::builder()
 | `is_running()`       | Check if the child is still alive      |
 | `wait_exit()`        | Block until child exits, return status |
 | `resize(cols, rows)` | Resize the PTY window                  |
+
+### Text, regex, counts, and styles
+
+`screen()` exposes the last drained terminal screen. Its `find_text` and
+`find_regex` queries search the visible grid, independent of widget position.
+They count non-overlapping matches after applying style conditions:
+
+```rust
+use tuiprobe::{Regex, Style};
+
+probe.screen().find_text("Read").assert_count(1);
+probe
+    .screen()
+    .find_text("Read")
+    .with_style(Style::Inverse)
+    .assert_count(1);
+
+let current = Regex::new(r"(?m)Current[ \t]+0\.5[ \t]*(?:│|$)")?;
+probe.wait_for_screen(|screen| screen.find_regex(&current).count() == 1)?;
+
+probe.wait_for_screen(|screen| {
+    screen.find_text("Read").with_style(Style::Inverse).count() == 1
+})?;
+```
+
+The first two assertions require exactly one `Read` in total and require it to
+be entirely reversed. Without the first assertion, another unselected `Read`
+would be allowed. `with_style` requires an attribute on every matched cell;
+`without_style` requires its absence on every matched cell. Conditions can be
+combined. Other attributes and colors remain unconstrained. Available attributes
+are `Inverse`, `Bold`, `Italic`, `Underline`, `Dim`, and `Strikeout`.
+
+Queries use the terminal emulator's current cell attributes, rather than ANSI
+output history. Cursor movement, incremental redraws, and distant SGR commands
+therefore do not affect the meaning of a style query. Wide-character spacer
+cells are omitted and combining characters (including emoji variation selectors)
+are preserved. Rows are separated by newlines; trailing spaces are trimmed. Use
+`[ \t]+` for horizontal spacing and `(?m)` for per-row anchors. Empty matches
+are ignored. Literal queries do not interpret regex syntax.
+
+Compile regexes outside polling loops. Construct queries inside
+`wait_for_screen` to observe refreshed output; a query itself captures one
+frame. A failed `assert_count` reports the pattern, style conditions, text match
+count before style filtering, and screen contents. Existing `contains`,
+`wait_for`, and text snapshots keep their original behavior.
 
 ## How it works
 

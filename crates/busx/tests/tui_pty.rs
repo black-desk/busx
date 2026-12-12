@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
+// SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -12,7 +13,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use portable_pty::CommandBuilder;
-use tuiprobe::{KeyCode, KeyModifiers, MouseButton, ScrollDirection, TuiProbe};
+use tuiprobe::{KeyCode, KeyModifiers, MouseButton, Regex, ScrollDirection, Style, TuiProbe};
 use zbus::blocking::{Connection, Proxy, connection::Builder};
 
 const SERVICE: &str = "org.busx.Test";
@@ -38,6 +39,8 @@ fn spawn_with_editor(
     let mut cmd = CommandBuilder::new(assert_cmd::cargo::cargo_bin!("busx"));
     cmd.args(["--address", addr]);
     cmd.env_remove("VISUAL");
+    // Host color preferences must not change terminal attribute assertions.
+    cmd.env_remove("NO_COLOR");
     cmd.env("EDITOR", editor.unwrap_or_else(|| Path::new("true")));
     if let Some(clip) = clip {
         cmd.env("PATH", clip.child_path());
@@ -54,6 +57,27 @@ fn text(probe: &mut TuiProbe, text: &str) {
 }
 fn wait(probe: &mut TuiProbe, needle: &str) {
     probe.wait_for(|screen| screen.contains(needle)).unwrap();
+}
+
+// Compile once per wait. Exact counts refer to matches after style filtering.
+// Unlike whole-screen snapshots, these expectations survive moving a widget.
+#[track_caller]
+fn expect_matches(probe: &mut TuiProbe, pattern: &str, count: usize, style: Option<Style>) {
+    let pattern = Regex::new(pattern).unwrap();
+    let query = |screen: &tuiprobe::Screen| {
+        let matches = screen.find_regex(&pattern);
+        if let Some(style) = style {
+            matches.with_style(style)
+        } else {
+            matches
+        }
+    };
+    if probe
+        .wait_for_screen(|screen| query(screen).count() == count)
+        .is_err()
+    {
+        query(probe.screen()).assert_count(count);
+    }
 }
 fn services(probe: &mut TuiProbe) {
     probe
@@ -400,8 +424,13 @@ fn interface_layout_and_subobject_navigation() {
     key(&mut p, KeyCode::Down);
     key(&mut p, KeyCode::Enter);
     probe_property(&mut p, "volume");
-    wait(&mut p, "Current  0");
-    assert!(p.contains("/sub"));
+    expect_matches(&mut p, r"(?m)Current[ \t]+0[ \t]*(?:│|$)", 1, None);
+    expect_matches(
+        &mut p,
+        r"org\.busx\.Test › /org/busx/Test/sub › org\.busx\.Test",
+        1,
+        None,
+    );
 }
 
 fn probe_property(p: &mut TuiProbe, name: &str) {
@@ -416,7 +445,9 @@ fn narrow_interface_and_help_layout() {
     snapshot("interface_64x16", &p);
     text(&mut p, "n");
     wait(&mut p, "Navigation");
-    assert!(!p.contains("Current:"));
+    p.screen()
+        .find_regex(&Regex::new(r"\bCurrent[ \t]+\S").unwrap())
+        .assert_count(0);
     p.resize(80, 24).unwrap();
     text(&mut p, "?");
     wait(&mut p, "busx · keyboard");
@@ -433,7 +464,8 @@ fn call_zero_arg_method_and_open_result_in_editor() {
     method(&mut p, "MakeFd");
     call(&mut p);
     wait(&mut p, "/dev/null");
-    snapshot("method_result_80x24", &p);
+    expect_matches(&mut p, r"\bSUCCESS\b", 1, None);
+    expect_matches(&mut p, r"\bCall\b", 1, Some(Style::Inverse));
     text(&mut p, "j");
     wait(&mut p, "Enter open in editor");
     key(&mut p, KeyCode::Enter);
@@ -496,6 +528,10 @@ fn property_read_write_and_refresh() {
     proxy.set_property("volume", 2.75f64).unwrap();
     text(&mut p, "r");
     wait(&mut p, "Current  2.75");
+    expect_matches(&mut p, r"(?m)Current[ \t]+2\.75[ \t]*(?:│|$)", 1, None);
+    expect_matches(&mut p, r"New value[ \t]+d[ \t]+1\.5\b", 1, None);
+    expect_matches(&mut p, r"\bRead\b", 1, Some(Style::Inverse));
+    expect_matches(&mut p, r"\bWrite\b", 0, Some(Style::Inverse));
     snapshot("property_editor_80x24", &p);
 }
 
@@ -639,7 +675,13 @@ fn browser_titles_show_full_names_and_keep_mouse_targets_aligned() {
     let header = p.screen_contents().lines().next().unwrap().to_string();
     assert!(header.contains("org.busx.Test ×"), "{header}");
     assert!(header.contains("org.example.Test ×"), "{header}");
-    snapshot("browser_tab_titles_100x24", &p);
+    expect_matches(
+        &mut p,
+        r"org\.example\.Test[ \t]+×",
+        1,
+        Some(Style::Inverse),
+    );
+    expect_matches(&mut p, r"org\.busx\.Test[ \t]+×", 0, Some(Style::Inverse));
     // The emoji occupies two terminal columns. Closing the inactive tab must
     // still hit its own close button and keep the other browser open.
     let header = p.screen_contents().lines().next().unwrap().to_string();
@@ -708,7 +750,18 @@ fn watch_titles_mark_listening_and_disambiguate_same_named_members() {
     let header = p.screen_contents().lines().next().unwrap().to_string();
     assert!(header.contains("org.busx.Test:volume ×"), "{header}");
     assert!(header.contains("org.busx.ScrollA:volume ×"), "{header}");
-    snapshot("watch_tab_titles_100x24", &p);
+    expect_matches(
+        &mut p,
+        r"org\.busx\.ScrollA:volume[ \t]+×",
+        1,
+        Some(Style::Inverse),
+    );
+    expect_matches(
+        &mut p,
+        r"org\.busx\.Test:volume[ \t]+×",
+        0,
+        Some(Style::Inverse),
+    );
     let header = p.screen_contents().lines().next().unwrap().to_string();
     let close_x = header.chars().position(|ch| ch == '×').unwrap() as u16;
     p.mouse_click(close_x, 0, MouseButton::Left).unwrap();
@@ -738,6 +791,7 @@ fn session_and_system_tabs_keep_independent_buses_and_watches() {
     let mut p = TuiProbe::new(100, 28).unwrap();
     let mut cmd = CommandBuilder::new(assert_cmd::cargo::cargo_bin!("busx"));
     cmd.arg("--user");
+    cmd.env_remove("NO_COLOR");
     cmd.env("DBUS_SESSION_BUS_ADDRESS", &session.address);
     cmd.env("DBUS_SYSTEM_BUS_ADDRESS", &system.address);
     p.spawn(cmd).unwrap();
@@ -1487,30 +1541,30 @@ fn aligned_parameters_and_background_reply_stay_with_the_owner_tab() {
     edit(&mut p, "alpha");
     key(&mut p, KeyCode::Down);
     edit(&mut p, "beta");
-    let screen = p.screen_contents();
-    let alpha_col = screen
-        .lines()
-        .find_map(|line| {
-            line.find("alpha")
-                .map(|offset| line[..offset].chars().count())
-        })
-        .unwrap();
-    let beta_col = screen
-        .lines()
-        .find_map(|line| {
-            line.find("beta")
-                .map(|offset| line[..offset].chars().count())
-        })
-        .unwrap();
-    assert_eq!(
-        alpha_col, beta_col,
-        "parameter input columns must align\n{screen}"
+    expect_matches(&mut p, r"\bshort[ \t]+s[ \t]+alpha\b", 1, None);
+    expect_matches(
+        &mut p,
+        r"\bmuch_longer_parameter_[^\n│]*[ \t]+beta\b",
+        1,
+        None,
     );
     assert!(
         started.try_recv().is_err(),
         "editing must not invoke the method"
     );
-    snapshot("aligned_parameters_80x24", &p);
+    // Alignment is a deliberate layout contract: compare the two visible
+    // columns, without fixing either to an absolute terminal coordinate.
+    let screen = p.screen_contents();
+    let column = |value: &str| {
+        screen
+            .lines()
+            .find_map(|line| {
+                line.find(value)
+                    .map(|offset| line[..offset].chars().count())
+            })
+            .unwrap()
+    };
+    assert_eq!(column("alpha"), column("beta"), "{screen}");
     key(&mut p, KeyCode::Down);
     key(&mut p, KeyCode::Enter);
     started.recv_timeout(Duration::from_secs(5)).unwrap();
@@ -1550,12 +1604,15 @@ fn many_objects_and_unrelated_interface_names_remain_distinguishable() {
         key(&mut p, KeyCode::Up);
     }
     key(&mut p, KeyCode::Down);
-    p.wait_for(|s| {
-        s.lines().nth(1)
-            == Some(" ^ org.busx.UiFixture › /org/busx/Ui › org.example.UnrelatedNamespace")
-    })
-    .unwrap();
-    snapshot("many_objects_and_interfaces_80x24", &p);
+    expect_matches(
+        &mut p,
+        r"org\.busx\.UiFixture › /org/busx/Ui › org\.example\.UnrelatedNamespace",
+        1,
+        None,
+    );
+    for child in ["child_0", "child_1", "child_10", "child_11"] {
+        expect_matches(&mut p, &format!(r"/{child}\b"), 1, None);
+    }
     key(&mut p, KeyCode::Enter);
     wait(&mut p, "foreign-interface");
     assert!(p.contains("org.example.UnrelatedNamespace"));

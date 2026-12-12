@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
+// SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 //
 // SPDX-License-Identifier: MIT
 
@@ -16,6 +17,8 @@ use alacritty_terminal::index::{Column, Line, Point};
 use alacritty_terminal::term::cell::Cell;
 use alacritty_terminal::term::{Config, Term};
 use vte::ansi;
+
+use crate::{Regex, TextMatches};
 
 /// Simple dimension provider for [`Term::new`].
 struct Size {
@@ -101,6 +104,19 @@ impl Screen {
     /// Check whether the screen text contains `needle` (anywhere, any row).
     pub fn contains(&self, needle: &str) -> bool {
         self.contents().contains(needle)
+    }
+
+    /// Find literal text anywhere on the current screen. Metacharacters are
+    /// literal; use [`Self::find_regex`] for regular expressions.
+    pub fn find_text(&self, text: &str) -> TextMatches {
+        TextMatches::new(self, Regex::new(&regex::escape(text)).unwrap())
+    }
+
+    /// Find a compiled regular expression anywhere on the current screen.
+    /// Compile once outside polling loops. Use `(?m)` for per-row anchors;
+    /// `[ \t]+` allows horizontal spacing changes without crossing rows.
+    pub fn find_regex(&self, pattern: &Regex) -> TextMatches {
+        TextMatches::new(self, pattern.clone())
     }
 
     /// Return the text within a rectangular region of the screen.
