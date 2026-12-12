@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 // SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 // SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
+// SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 //
 // SPDX-License-Identifier: MIT
 
@@ -44,6 +45,11 @@ mod events;
 mod harness;
 mod pty;
 mod query;
+mod snapshot;
+
+// Re-export for the snapshot macro so callers need no direct insta dependency.
+#[doc(hidden)]
+pub use insta;
 
 pub use emulator::Screen;
 pub use error::{Error, Result};

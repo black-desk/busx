@@ -2682,8 +2682,10 @@ name = "tuiprobe"
 version = "0.1.0"
 dependencies = [
  "alacritty_terminal",
+ "insta",
  "portable-pty",
  "regex",
+ "tempfile",
  "vte 0.15.0",
 ]
 

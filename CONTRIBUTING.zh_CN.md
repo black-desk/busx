@@ -3,6 +3,7 @@ SPDX-FileCopyrightText: 2026 Chen Linxian <me@black-desk.cn>
 SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
+SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 
 SPDX-License-Identifier: MIT
 -->
@@ -94,13 +95,15 @@ TUI 渲染逻辑用 [`insta`][insta] 做快照测试，期望快照在
 可移动的信息不固定行号；参数输入对齐等明确的布局要求使用相对位置检查。
 TUI 测试子进程会清除宿主的 `NO_COLOR` 设置，固定样式断言的终端环境。
 
-快照使用 crates.io 上游版 `insta`，tuiprobe 不依赖 insta。
-`tests/tui_pty.rs` 的辅助函数读取一次命名文本快照，轮询归一化后的画面；
-匹配或超时后只调用一次 `insta::assert_snapshot!`，中间画面不产生待审核文件。
-新增或有意修改的布局会等待正常超时，再交给 insta 输出差异和生成待审核快照。
-这套辅助函数只支持本测试模块中的命名文件文本快照，不复刻 insta 的设置或自动命名。
+快照通过 tuiprobe 的 `assert_snapshot!` 宏使用 crates.io 上游版 `insta`。
+脚手架读取一次显式指定的文本快照，轮询归一化后的画面，在匹配或超时后
+只执行一次 insta 断言，中间画面不产生待审核文件。新增或有意修改的布局
+会等待正常超时，再交给 insta 输出差异和生成待审核快照。
+Busx 只提供快照路径和项目专用的归一化函数；加载、等待和断言与画面查询
+一起放在 tuiprobe 中。宏使用独立的 insta 设置作用域和显式路径，
+不支持自动命名或继承的过滤规则。
 
-只对选定的稳定画面使用 `insta::assert_snapshot!`，覆盖
+只对选定的稳定画面使用 `tuiprobe::assert_snapshot!`，覆盖
 80×24、窄屏、导航、监听、帮助和标签栏溢出。
 保持快照的代表性：标题、结果和参数专项测试使用查询，避免重复保存整屏快照。
 文字快照不记录颜色和选中样式。服务表格中的 PID
@@ -224,6 +227,7 @@ Assisted-by: Claude:claude-3-opus sparse
 
 - Rust / Shell / TOML / YAML 文件用注释头：
   ```rust
+  // SPDX-FileCopyrightText: 2026 Chen Linxian <me@black-desk.cn>
   // SPDX-FileCopyrightText: 2026 Chen Linxian <me@black-desk.cn>
   //
   // SPDX-License-Identifier: GPL-3.0-or-later

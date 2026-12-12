@@ -3,6 +3,7 @@ SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
+SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 
 SPDX-License-Identifier: MIT
 -->
@@ -110,16 +111,17 @@ parameter inputs, compare relative positions instead. TUI subprocesses clear the
 host's `NO_COLOR` setting so style assertions run with a consistent terminal
 environment.
 
-Snapshots use upstream crates.io `insta`; tuiprobe does not depend on insta. The
-helper in `tests/tui_pty.rs` loads each named text snapshot once and polls
-normalized screen contents. It calls `insta::assert_snapshot!` only once, on a
-match or timeout, so intermediate frames create no pending files. New or
-intentionally changed layouts wait for the normal timeout before insta reports
-the diff and generates a pending snapshot. The helper supports only this test
-module's named file text snapshots, without reproducing insta settings or
-automatic naming.
+Snapshots use upstream crates.io `insta` through tuiprobe's `assert_snapshot!`
+macro. The scaffold loads the explicitly configured text snapshot once, polls
+normalized screen contents, and makes one final insta assertion on a match or
+timeout. Intermediate frames create no pending files. New or intentionally
+changed layouts wait for the normal timeout before insta reports the diff and
+generates a pending snapshot. Busx supplies the snapshot path and
+project-specific normalization; loading, waiting, and asserting live in tuiprobe
+alongside screen queries. The macro uses an isolated insta settings scope and
+explicit paths, without automatic naming or inherited filters.
 
-Selected stable frames are checked with `insta::assert_snapshot!`, covering
+Selected stable frames are checked with `tuiprobe::assert_snapshot!`, covering
 80×24, narrow terminals, navigation, watch, help, and overflowing tab strips.
 Keep these representative: specialized title, result, and parameter tests use
 queries instead of repeating whole-screen snapshots. Text snapshots do not

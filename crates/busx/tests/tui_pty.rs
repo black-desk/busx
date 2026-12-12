@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 // SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 // SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
+// SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -232,30 +233,12 @@ fn normalized_screen(screen: &str) -> String {
     lines.join("\n")
 }
 
-// Only named file snapshots in this test module are supported. Polling does
-// not invoke insta assertions, so intermediate frames create no pending files.
 fn snapshot(name: &str, probe: &mut TuiProbe) {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/snapshots")
-        .join(format!("tui_pty__{name}.snap"));
-    let expected = match insta::Snapshot::from_file(&path) {
-        Ok(snapshot) => Some(snapshot.as_text().expect("text snapshot").to_string()),
-        Err(_) if !path.exists() => {
-            // A new snapshot has no target to match yet. Drain output for the
-            // normal timeout before asserting, as for an intentional change.
-            None
-        }
-        Err(error) => panic!("cannot load {}: {error}", path.display()),
-    };
-    // On timeout, assert the last observed frame once. This preserves insta's
-    // diff, pending snapshot, and INSTA_UPDATE behavior for changed/new layouts.
-    let _ = probe.wait_for(|screen| {
-        expected
-            .as_deref()
-            .is_some_and(|expected| normalized_screen(screen).trim_end() == expected)
-    });
-    let screen = normalized_screen(&probe.screen_contents());
-    insta::assert_snapshot!(name, screen);
+    tuiprobe::assert_snapshot!(
+        probe,
+        format!("tests/snapshots/tui_pty__{name}.snap"),
+        normalized_screen,
+    );
 }
 
 struct ClipboardMock {

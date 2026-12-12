@@ -1,6 +1,7 @@
 <!--
 SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
+SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 SPDX-License-Identifier: MIT
 -->
 
@@ -41,7 +42,7 @@ probe.send_key(KeyCode::Enter);
 probe.wait_for(|s| s.contains("Settings"))?;
 
 // Snapshot the rendered terminal.
-insta::assert_snapshot!(probe.screen_contents());
+tuiprobe::assert_snapshot!(&mut probe, "tests/snapshots/settings.snap");
 
 probe.send_key(KeyCode::Char('q'));
 # Ok::<(), tuiprobe::Error>(())
@@ -161,6 +162,36 @@ Compile regexes outside polling loops. Construct queries inside
 frame. A failed `assert_count` reports the pattern, style conditions, text match
 count before style filtering, and screen contents. Existing `contains`,
 `wait_for`, and text snapshots keep their original behavior.
+
+### Layout snapshots
+
+`assert_snapshot!` combines snapshot loading, polling, and one final upstream
+insta assertion. Supply a `.snap` path relative to the calling crate's manifest
+directory, or an absolute path. Optional normalization belongs to the caller:
+
+```rust
+tuiprobe::assert_snapshot!(
+    &mut probe,
+    "tests/snapshots/status.snap",
+    |screen: &str| screen.replace("PID 1234", "PID <PID>"),
+);
+```
+
+The expected text is loaded once. Each poll compares the normalized screen with
+it; trailing whitespace at the end of the screen is ignored, as by insta. The
+probe's configured timeout and poll interval apply. Intermediate frames never
+invoke insta or create pending files. On a match or timeout, the final assertion
+uses exactly the last polled frame. Missing snapshots and intentional layout
+changes wait for the timeout, then produce insta's normal diff and pending
+snapshot. `INSTA_UPDATE` retains its usual behavior.
+
+The macro supports explicit file text snapshots using a fresh insta settings
+scope: no automatic naming, module prefix, or inherited filters. Normalization
+must be deterministic and belongs in the supplied closure. Callers need no
+direct insta dependency. `TuiProbe::wait_for_snapshot(path, normalize)` exposes
+the polling step separately and returns the last normalized frame without an
+assertion; its path is used directly, relative to the working directory when not
+absolute.
 
 ## How it works
 
