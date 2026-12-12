@@ -1,11 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 // SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
+// SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Public-interface tests: real busx in a PTY connected to an isolated bus.
-//! Wait for observable outcomes, independent of visual snapshots. Snapshots
-//! cover representative layouts; D-Bus and clipboard checks cover effects.
+//! Wait for observable outcomes during interaction and for expected layouts
+//! before capturing representative snapshots. D-Bus and clipboard checks
+//! cover effects.
 
 use std::collections::HashMap;
 use std::fs;
@@ -189,8 +191,7 @@ fn close_last(probe: &mut TuiProbe) {
 }
 // Normalize only service-table metadata, preserving each terminal column.
 // Do not apply PID regexes to arbitrary frames (property values are numbers too).
-fn snapshot(name: &str, probe: &TuiProbe) {
-    let screen = probe.screen_contents();
+fn normalized_screen(screen: &str) -> String {
     let mut lines: Vec<String> = screen.lines().map(str::to_owned).collect();
     let dropdown_column = lines.iter().find_map(|line| {
         line.find("┌Bus · current tab")
@@ -228,7 +229,33 @@ fn snapshot(name: &str, probe: &TuiProbe) {
             *line = cells.into_iter().collect();
         }
     }
-    insta::assert_snapshot!(name, lines.join("\n"));
+    lines.join("\n")
+}
+
+// Only named file snapshots in this test module are supported. Polling does
+// not invoke insta assertions, so intermediate frames create no pending files.
+fn snapshot(name: &str, probe: &mut TuiProbe) {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/snapshots")
+        .join(format!("tui_pty__{name}.snap"));
+    let expected = match insta::Snapshot::from_file(&path) {
+        Ok(snapshot) => Some(snapshot.as_text().expect("text snapshot").to_string()),
+        Err(_) if !path.exists() => {
+            // A new snapshot has no target to match yet. Drain output for the
+            // normal timeout before asserting, as for an intentional change.
+            None
+        }
+        Err(error) => panic!("cannot load {}: {error}", path.display()),
+    };
+    // On timeout, assert the last observed frame once. This preserves insta's
+    // diff, pending snapshot, and INSTA_UPDATE behavior for changed/new layouts.
+    let _ = probe.wait_for(|screen| {
+        expected
+            .as_deref()
+            .is_some_and(|expected| normalized_screen(screen).trim_end() == expected)
+    });
+    let screen = normalized_screen(&probe.screen_contents());
+    insta::assert_snapshot!(name, screen);
 }
 
 struct ClipboardMock {
@@ -318,11 +345,11 @@ fn service_list_layout_and_small_terminal() {
             .unwrap()
             .contains("1 Custom ×")
     );
-    snapshot("services_80x24", &p);
+    snapshot("services_80x24", &mut p);
     p.resize(64, 12).unwrap();
     p.wait_for(|s| s.lines().count() == 12 && s.contains("Name") && s.contains("? help"))
         .unwrap();
-    snapshot("services_64x12", &p);
+    snapshot("services_64x12", &mut p);
     // Narrow service rows keep the distinguishing end of long names.
     p.resize(40, 12).unwrap();
     text(&mut p, "G");
@@ -330,7 +357,7 @@ fn service_list_layout_and_small_terminal() {
         .unwrap();
     p.resize(64, 8).unwrap();
     wait(&mut p, "Terminal too small");
-    snapshot("terminal_too_small", &p);
+    snapshot("terminal_too_small", &mut p);
     close_last(&mut p);
 }
 
@@ -417,7 +444,7 @@ fn interface_layout_and_subobject_navigation() {
     let bus = testbus::bus_owned();
     let mut p = spawn(&bus.address, 80, 24, None);
     open_interface(&mut p);
-    snapshot("interface_80x24", &p);
+    snapshot("interface_80x24", &mut p);
     text(&mut p, "n");
     wait(&mut p, "org.busx.Test › /org/busx/Test › org.busx.Test");
     filter(&mut p, "/sub");
@@ -442,7 +469,7 @@ fn narrow_interface_and_help_layout() {
     let bus = testbus::bus_owned();
     let mut p = spawn(&bus.address, 64, 16, None);
     open_interface(&mut p);
-    snapshot("interface_64x16", &p);
+    snapshot("interface_64x16", &mut p);
     text(&mut p, "n");
     wait(&mut p, "Navigation");
     p.screen()
@@ -451,7 +478,7 @@ fn narrow_interface_and_help_layout() {
     p.resize(80, 24).unwrap();
     text(&mut p, "?");
     wait(&mut p, "busx · keyboard");
-    snapshot("help_80x24", &p);
+    snapshot("help_80x24", &mut p);
     key(&mut p, KeyCode::Esc);
     wait(&mut p, "Navigation");
 }
@@ -532,7 +559,7 @@ fn property_read_write_and_refresh() {
     expect_matches(&mut p, r"New value[ \t]+d[ \t]+1\.5\b", 1, None);
     expect_matches(&mut p, r"\bRead\b", 1, Some(Style::Inverse));
     expect_matches(&mut p, r"\bWrite\b", 0, Some(Style::Inverse));
-    snapshot("property_editor_80x24", &p);
+    snapshot("property_editor_80x24", &mut p);
 }
 
 #[test]
@@ -624,7 +651,7 @@ fn tab_strip_overflow_keeps_active_tab_visible() {
     assert!(header.contains("8 Custom ×"), "{header}");
     assert!(header.contains("9 Custom ×"), "{header}");
     assert!(header.contains("10 Custom ×"), "{header}");
-    snapshot("tabs_overflow_64x12", &p);
+    snapshot("tabs_overflow_64x12", &mut p);
     text(&mut p, "1gt");
     wait(&mut p, "1 Custom");
     text(&mut p, "gT");
@@ -895,7 +922,7 @@ fn bus_picker_keyboard_selection_and_cancel_preserve_the_tab() {
     key(&mut p, KeyCode::Down);
     p.wait_for(|s| s.lines().any(|line| line.contains("> System")))
         .unwrap();
-    snapshot("bus_picker_64x16", &p);
+    snapshot("bus_picker_64x16", &mut p);
     key(&mut p, KeyCode::Esc);
     services(&mut p);
     wait(&mut p, "1 Custom");
@@ -970,7 +997,7 @@ fn bus_picker_dropdown_overlays_the_page_and_outside_clicks_preserve_focus() {
     wait(&mut p, "Enter a D-Bus address");
     assert!(!p.contains("[ Connect ]"));
     assert!(p.contains("Enter · Esc"));
-    snapshot("bus_dropdown_error_32x10", &p);
+    snapshot("bus_dropdown_error_32x10", &mut p);
     let (x, y) = location(&p, "Bus▾");
     p.mouse_click(x + 3, y, MouseButton::Left).unwrap();
     p.wait_for(|s| !s.contains("Bus · current tab")).unwrap();
@@ -1016,7 +1043,7 @@ fn property_watch_runs_in_place_collects_in_background_and_cancels_on_close() {
     start_property_watch(&mut p);
     poll(|| property_subscriptions(&conn) == baseline + 1);
     assert!(!p.screen_contents().lines().next().unwrap().contains("2 "));
-    snapshot("watch_80x24", &p);
+    snapshot("watch_80x24", &mut p);
     text(&mut p, "t");
     services(&mut p);
     proxy.set_property("volume", 3.25f64).unwrap();

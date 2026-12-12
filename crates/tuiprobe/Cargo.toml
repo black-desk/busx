@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 # SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
+# SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 #
 # SPDX-License-Identifier: MIT
 
@@ -19,6 +20,3 @@ alacritty_terminal = "0.26"
 portable-pty = "0.9"
 regex = "1"
 vte = "0.15"
-
-[dev-dependencies]
-insta = "1"

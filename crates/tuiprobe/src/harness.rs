@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 // SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 // SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
+// SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 //
 // SPDX-License-Identifier: MIT
 
@@ -85,7 +86,7 @@ impl TuiProbe {
     pub fn send_key_with_mods(&mut self, key: KeyCode, mods: KeyModifiers) -> Result<()> {
         let bytes = encode_key(key, mods);
         self.write(&bytes)?;
-        // No sleep needed: the caller's `wait_for_snapshot!`/`wait_for` polls
+        // No sleep needed: the caller's `wait_for` polls
         // until the target screen is reached, so any intermediate state is
         // handled by the polling loop rather than a fixed delay.
         self.drain_into_emulator();
