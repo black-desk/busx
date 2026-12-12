@@ -4,6 +4,7 @@
 // SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 // SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 // SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
+// SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -557,7 +558,9 @@ fn open_navigation(state: &mut State) -> Option<Effect> {
     let (object, interface) = match row {
         NavRow::Object(index) => {
             let object = browser.objects.get_mut(index)?;
-            object.expanded = !object.expanded;
+            if object.expandable {
+                object.expanded = !object.expanded;
+            }
             browser.reveal_object(index, false);
             clear_filter(state);
             return None;
@@ -684,8 +687,11 @@ fn browser_key(state: &mut State, key: KeyEvent) -> Option<Effect> {
             if let Some(row) = rows.get(browser.nav_selected) {
                 match *row {
                     NavRow::Object(index) => {
-                        browser.objects[index].expanded =
-                            matches!(key.code, KeyCode::Right | KeyCode::Char('l'))
+                        let object = &mut browser.objects[index];
+                        if object.expandable {
+                            object.expanded =
+                                matches!(key.code, KeyCode::Right | KeyCode::Char('l'));
+                        }
                     }
                     NavRow::Interface(index, _)
                         if matches!(key.code, KeyCode::Left | KeyCode::Char('h')) =>
