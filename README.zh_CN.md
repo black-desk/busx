@@ -4,6 +4,7 @@ SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
+SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 
 SPDX-License-Identifier: MIT
 -->
@@ -133,8 +134,9 @@ python 即可。所有诊断（错误、警告）打到 stderr 并带 `busx:` �
   `▸ /App47`，接口缩进显示为
   `@ org.gnome.SessionManager.App`，完整放得下时显示全名；超出区域宽度的名称从左侧截断并以前置
   `…`
-  标记，保留末尾更具区分度的部分，顶部显示选中项的完整名称。拖动导航与详情之间的分隔线可调整宽度。每个可见对象层级增加一列缩进。叶子对象默认收起，只有一个子节点的容器路径合并显示；面包屑使用
-  `›` 分隔，避免与对象路径中的 `/` 混淆。
+  标记，保留末尾更具区分度的部分，顶部显示选中项的完整名称。拖动导航与详情之间的分隔线可调整宽度。每个可见对象层级增加一列缩进。对象默认全部展开，没有子对象和可见接口的对象以
+  `·` 代替折叠箭头。只有一个子节点的容器路径合并显示；面包屑使用 `›`
+  分隔，避免与对象路径中的 `/` 混淆。
 - **行内操作**：选择成员即可查看签名、属性权限（`r` / `w` /
   `rw`）和当前值。填写参数后明确激活 `Call` / `Write`
   执行，参数与结果保留在同一页。参数输入框统一对齐，通过键盘获得焦点时处于普通模式，

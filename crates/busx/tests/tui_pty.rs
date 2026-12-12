@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 // SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 // SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
+// SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -393,11 +394,61 @@ fn deep_navigation_preserves_parent_child_indentation() {
     open_service(&mut p, "org.busx.DeepTree");
     wait(&mut p, "     ▾ /c");
     wait(&mut p, "      ▾ /d");
-    wait(&mut p, "       ▸ /e");
-    // The leaf starts folded; open it to verify its interface is one level deeper.
-    text(&mut p, "G");
-    text(&mut p, "l");
+    wait(&mut p, "       ▾ /e");
+    expect_matches(&mut p, r"@ org\.busx\.D", 6, None);
     wait(&mut p, "        @ org.busx.D");
+    // Folding the deepest interface returns selection to its object.
+    text(&mut p, "Gh");
+    expect_matches(&mut p, r"▸ /e", 1, Some(Style::Inverse));
+    expect_matches(&mut p, r"@ org\.busx\.D", 5, None);
+    text(&mut p, "l");
+    expect_matches(&mut p, r"@ org\.busx\.D", 6, None);
+}
+
+#[test]
+fn navigation_marks_empty_leaves_and_folds_containers() {
+    let bus = testbus::bus_owned();
+    let conn = Builder::address(bus.address.as_str())
+        .unwrap()
+        .name("org.busx.EmptyTree")
+        .unwrap()
+        .build()
+        .unwrap();
+    // Standard-only objects have no visible interfaces by default, including
+    // the automatically created parent /branch with two children.
+    for path in ["/branch/empty", "/other"] {
+        conn.object_server()
+            .at(path, zbus::fdo::Properties)
+            .unwrap();
+    }
+    conn.object_server().at("/branch/leaf", DeepTree).unwrap();
+    let mut p = spawn(&bus.address, 120, 24, None);
+    open_service(&mut p, "org.busx.EmptyTree");
+    expect_matches(&mut p, r"▾ /branch", 1, None);
+    expect_matches(&mut p, r"· /empty", 1, None);
+    expect_matches(&mut p, r"· /other", 1, None);
+    expect_matches(&mut p, r"@ org\.busx\.D", 1, None);
+
+    let (x, y) = location(&p, "▾ /branch");
+    p.mouse_click(x, y, MouseButton::Left).unwrap();
+    expect_matches(&mut p, r"▸ /branch", 1, Some(Style::Inverse));
+    expect_matches(&mut p, r"[·▾▸] /(empty|leaf)", 0, None);
+    text(&mut p, "l");
+    expect_matches(&mut p, r"· /empty", 1, None);
+    expect_matches(&mut p, r"@ org\.busx\.D", 1, None);
+
+    let (x, y) = location(&p, "· /empty");
+    p.mouse_click(x, y, MouseButton::Left).unwrap();
+    expect_matches(&mut p, r"· /empty", 1, Some(Style::Inverse));
+    for action in [KeyCode::Char('h'), KeyCode::Char('l'), KeyCode::Enter] {
+        key(&mut p, action);
+        // Observe moving away before returning to avoid matching an old frame.
+        text(&mut p, "j");
+        expect_matches(&mut p, r"▾ /leaf", 1, Some(Style::Inverse));
+        text(&mut p, "k");
+        expect_matches(&mut p, r"· /empty", 1, Some(Style::Inverse));
+        expect_matches(&mut p, r"@ org\.busx\.D", 1, None);
+    }
 }
 
 #[test]

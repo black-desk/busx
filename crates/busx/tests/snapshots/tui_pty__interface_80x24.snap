@@ -1,7 +1,6 @@
 ---
 source: crates/busx/tests/tui_pty.rs
-assertion_line: 207
-expression: "lines.join(\"\\n\")"
+expression: screen
 ---
  1 🔍  org.busx.Test ×                                                         +
  ^ org.busx.Test › /org/busx/Test › org.busx.Test
@@ -11,8 +10,8 @@ expression: "lines.join(\"\\n\")"
 │    ▾ /busx            ││> counts            a{uu}  r    {1: 10, 2: 20}       │
 │     ▾ /Test           ││  hints             a{sv}  r    {"urgency": <y 1>}   │
 │>     @ org.busx.Test  ││  name              s      r    "busx-test"          │
-│      ▸ /sub           ││  volume            d      rw   0.5                  │
-│                       │└─────────────────────────────────────────────────────┘
+│      ▾ /sub           ││  volume            d      rw   0.5                  │
+│       @ org.busx.Test │└─────────────────────────────────────────────────────┘
 │                       │┌counts───────────────────────────────────────────────┐
 │                       ││a{uu} · r                                            │
 │                       ││Current  {1: 10, 2: 20}                              │
