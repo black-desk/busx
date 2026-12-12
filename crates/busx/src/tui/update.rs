@@ -1182,7 +1182,7 @@ fn filter_key(state: &mut State, key: KeyEvent) -> Option<Effect> {
         }
         KeyCode::Enter => {
             let empty = match state.page {
-                Page::Services => filtered_services(state).is_empty(),
+                Page::Services => state.visible_services(state.query()).is_empty(),
                 Page::Browser => state.browser.as_ref().is_none_or(|browser| {
                     if browser.focus == Focus::Navigation {
                         browser.navigation(state.query()).is_empty()
@@ -1233,22 +1233,11 @@ fn filter_key(state: &mut State, key: KeyEvent) -> Option<Effect> {
     None
 }
 
-fn filtered_services(state: &State) -> Vec<usize> {
-    let query = state.query().to_ascii_lowercase();
-    state
-        .services
-        .iter()
-        .enumerate()
-        .filter(|(_, service)| service.name.to_ascii_lowercase().contains(&query))
-        .map(|(index, _)| index)
-        .collect()
-}
-
 fn clamp_filter(state: &mut State) {
     let query = state.query().to_string();
     match state.page {
         Page::Services => {
-            let view = filtered_services(state);
+            let view = state.visible_services(&query);
             if !view.contains(&state.service_selected) {
                 state.service_selected = view.first().copied().unwrap_or(0);
             }
@@ -1276,7 +1265,7 @@ fn clamp_filter(state: &mut State) {
 fn move_filtered(state: &mut State, delta: i32) {
     let query = state.query().to_string();
     if state.page == Page::Services {
-        let view = filtered_services(state);
+        let view = state.visible_services(&query);
         let mut index = view
             .iter()
             .position(|index| *index == state.service_selected)

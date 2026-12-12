@@ -258,13 +258,11 @@ fn services(
         Paragraph::new(header).style(Style::default().fg(MUTED)),
         line(inner, 0),
     );
-    let query = state.query().to_ascii_lowercase();
     let rows: Vec<_> = state
-        .services
-        .iter()
-        .enumerate()
-        .filter(|(_, service)| service.name.to_ascii_lowercase().contains(&query))
-        .map(|(index, service)| {
+        .visible_services(state.query())
+        .into_iter()
+        .map(|index| {
+            let service = &state.services[index];
             let text = if wide {
                 format!(
                     "{}  {:>7}  {:>13}",
