@@ -367,6 +367,126 @@ fn service_filter_scroll_refresh_and_mouse() {
     wait(&mut p, "Navigation");
 }
 
+fn service_pid(conn: &Connection, name: &str) -> u32 {
+    Proxy::new(
+        conn,
+        "org.freedesktop.DBus",
+        "/org/freedesktop/DBus",
+        "org.freedesktop.DBus",
+    )
+    .unwrap()
+    .call("GetConnectionUnixProcessID", &(name,))
+    .unwrap()
+}
+
+#[test]
+fn service_filter_matches_process_and_pid() {
+    let bus = testbus::bus_owned();
+    let mut p = spawn(&bus.address, 80, 24, None);
+    services(&mut p);
+
+    // Connect after the initial service fetch so the busx process is `:1.1`.
+    let conn = connection(&bus.address);
+    let daemon_pid = service_pid(&conn, "org.freedesktop.DBus").to_string();
+    let busx_pid = service_pid(&conn, ":1.1").to_string();
+    let fixture_pid = std::process::id().to_string();
+    let fixture_comm = fs::read_to_string("/proc/self/comm")
+        .unwrap_or_default()
+        .trim_end_matches('\n')
+        .to_lowercase();
+
+    // Process-name filtering is case-insensitive and opens the matched service.
+    filter(&mut p, "DAEMON");
+    p.wait_for(|s| {
+        s.contains("org.freedesktop.DBus") && !s.contains("org.busx.Test") && !s.contains(":1.1")
+    })
+    .unwrap();
+    expect_matches(&mut p, r"> org\.freedesktop\.DBus", 1, Some(Style::Inverse));
+    key(&mut p, KeyCode::Enter);
+    p.wait_for(|s| {
+        s.contains("Navigation") && s.contains("^ org.freedesktop.DBus ›") && !s.contains("loading")
+    })
+    .unwrap();
+    key(&mut p, KeyCode::Esc);
+    services(&mut p);
+
+    // A query can match both service names (`org.busx.*`) and process names (`busx` on `:1.1`).
+    filter(&mut p, "busx");
+    p.wait_for(|s| {
+        s.contains("org.busx.Test")
+            && s.contains(":1.1")
+            && !s.contains("org.freedesktop.DBus")
+            && !s.contains(":1.0")
+    })
+    .unwrap();
+    key(&mut p, KeyCode::Esc);
+    p.wait_for(|s| !s.contains("Filter /")).unwrap();
+
+    // Open a different service first so opening via PID proves the browser changed target.
+    open_service(&mut p, SERVICE);
+    key(&mut p, KeyCode::Esc);
+    services(&mut p);
+
+    // PID filtering matches exact and partial PIDs and opens the selected service.
+    assert!(!busx_pid.contains(&daemon_pid) || !daemon_pid.contains(&busx_pid));
+    filter(&mut p, &daemon_pid);
+    let fixture_matches_daemon =
+        fixture_pid.contains(&daemon_pid) || fixture_comm.contains(&daemon_pid);
+    p.wait_for(|s| {
+        s.contains("org.freedesktop.DBus")
+            && (busx_pid.contains(&daemon_pid) || !s.contains(":1.1"))
+            && (fixture_matches_daemon || !s.contains("org.busx.Test"))
+    })
+    .unwrap();
+    if !fixture_matches_daemon {
+        expect_matches(&mut p, r"> org\.freedesktop\.DBus", 1, Some(Style::Inverse));
+        key(&mut p, KeyCode::Enter);
+        p.wait_for(|s| {
+            s.contains("Navigation")
+                && s.contains("^ org.freedesktop.DBus ›")
+                && !s.contains("loading")
+        })
+        .unwrap();
+        key(&mut p, KeyCode::Esc);
+        services(&mut p);
+    } else {
+        key(&mut p, KeyCode::Esc);
+        p.wait_for(|s| !s.contains("Filter /")).unwrap();
+    }
+
+    filter(&mut p, &busx_pid);
+    p.wait_for(|s| {
+        s.contains(":1.1")
+            && (daemon_pid.contains(&busx_pid) || !s.contains("org.freedesktop.DBus"))
+    })
+    .unwrap();
+    if busx_pid.len() > 1 {
+        let prefix = &busx_pid[..busx_pid.len() - 1];
+        key(&mut p, KeyCode::Backspace);
+        p.wait_for(|s| {
+            s.contains(&format!("Filter /{prefix}"))
+                && !s.contains(&format!("Filter /{busx_pid}"))
+                && s.contains(":1.1")
+        })
+        .unwrap();
+    }
+    key(&mut p, KeyCode::Esc);
+    p.wait_for(|s| !s.contains("Filter /")).unwrap();
+
+    // Narrow terminals hide the PID/Process columns but still filter on them.
+    p.resize(40, 12).unwrap();
+    p.wait_for(|s| s.lines().count() == 12 && s.contains("Name") && !s.contains("Process"))
+        .unwrap();
+    filter(&mut p, "daemon");
+    p.wait_for(|s| s.contains("org.freedesktop.DBus") && !s.contains("org.busx.Test"))
+        .unwrap();
+    key(&mut p, KeyCode::Enter);
+    p.wait_for(|s| {
+        s.contains("Navigation") && s.contains("^ org.freedesktop.DBus ›") && !s.contains("loading")
+    })
+    .unwrap();
+}
+
 struct DeepTree;
 
 #[zbus::interface(name = "org.busx.D")]

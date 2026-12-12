@@ -127,6 +127,30 @@ impl Tab {
             watch.starting = false;
         }
     }
+
+    pub fn visible_services(&self, query: &str) -> Vec<usize> {
+        if query.is_empty() {
+            return (0..self.services.len()).collect();
+        }
+        let query = query.to_lowercase();
+        self.services
+            .iter()
+            .enumerate()
+            .filter(|(_, service)| matches_service(service, &query))
+            .map(|(index, _)| index)
+            .collect()
+    }
+}
+
+fn matches_service(service: &ServiceInfo, query: &str) -> bool {
+    service.name.to_lowercase().contains(query)
+        || service
+            .process
+            .as_deref()
+            .is_some_and(|process| process.to_lowercase().contains(query))
+        || service
+            .pid
+            .is_some_and(|pid| pid.to_string().contains(query))
 }
 
 impl std::ops::Deref for State {
