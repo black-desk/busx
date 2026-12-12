@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 // SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
+// SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 //
 // SPDX-License-Identifier: MIT
 
@@ -141,17 +142,32 @@ impl TuiProbe {
         condition: F,
         timeout: Duration,
     ) -> Result<()> {
+        self.wait_for_screen_with_timeout(|screen| condition(&screen.contents()), timeout)
+    }
+
+    /// Wait for a condition on the current screen's text and cell styles.
+    /// Unlike a query made before polling, queries constructed in this closure
+    /// see each newly drained frame.
+    pub fn wait_for_screen<F: Fn(&Screen) -> bool>(&mut self, condition: F) -> Result<()> {
+        self.wait_for_screen_with_timeout(condition, self.timeout)
+    }
+
+    /// Like [`Self::wait_for_screen`] with a custom timeout.
+    pub fn wait_for_screen_with_timeout<F: Fn(&Screen) -> bool>(
+        &mut self,
+        condition: F,
+        timeout: Duration,
+    ) -> Result<()> {
         let deadline = Instant::now() + timeout;
         loop {
             self.drain_into_emulator();
-            let contents = self.screen.contents();
-            if condition(&contents) {
+            if condition(&self.screen) {
                 return Ok(());
             }
             if Instant::now() >= deadline {
                 return Err(Error::Timeout {
                     what: "condition".to_string(),
-                    screen: contents,
+                    screen: self.screen.contents(),
                 });
             }
             std::thread::sleep(self.poll_interval);
@@ -206,6 +222,12 @@ impl TuiProbe {
     /// `\n`, trailing spaces removed per line).
     pub fn screen_contents(&self) -> String {
         self.screen.contents()
+    }
+
+    /// The last drained screen, for text, regex, count, and style queries.
+    /// Use [`Self::wait_for_screen`] to wait for subsequent output.
+    pub fn screen(&self) -> &Screen {
+        &self.screen
     }
 
     /// Return the text within a rectangular region, like

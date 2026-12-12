@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
+// SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 //
 // SPDX-License-Identifier: MIT
 
@@ -41,6 +42,7 @@ mod error;
 mod events;
 mod harness;
 mod pty;
+mod query;
 
 pub use emulator::Screen;
 pub use error::{Error, Result};
@@ -49,6 +51,8 @@ pub use events::{
 };
 pub use harness::{TuiProbe, TuiProbeBuilder};
 pub use pty::Pty;
+pub use query::{Style, TextMatches};
+pub use regex::Regex;
 
 /// Wait until `probe`'s screen matches the insta snapshot named `name`.
 ///

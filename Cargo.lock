@@ -2682,6 +2682,7 @@ dependencies = [
  "alacritty_terminal",
  "insta",
  "portable-pty",
+ "regex",
  "vte 0.15.0",
 ]
 

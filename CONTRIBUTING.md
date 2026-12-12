@@ -1,6 +1,7 @@
 <!--
 SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
+SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 
 SPDX-License-Identifier: MIT
 -->
@@ -96,23 +97,34 @@ snapshots live in `crates/busx/tests/snapshots/*.snap`. Each test launches the
 real `busx` (on the `testbus` private bus) inside a real terminal from
 `tuiprobe`, drives it to the target state, then snapshots the screen —
 exercising the full `main` → CLI → crossterm → ratatui → `render` pipeline. TUI
-tests wait for visible outcomes with `tuiprobe::TuiProbe::wait_for`; expected
-snapshots do not control interaction timing. Selected stable frames are checked
-with `insta::assert_snapshot!`, covering 80×24, narrow terminals, parameter
-alignment, navigation, watch, help, and overflowing tab strips. Service-table
-PID and fixture process fields are normalized without changing their
-terminal-column widths. D-Bus calls, property values, match rules, and captured
-clipboard commands verify effects independently of the snapshots. The
-delayed-reply fixture uses a release channel, so tab-switching scenarios do not
-depend on arbitrary sleeps.
+tests wait for visible outcomes with `tuiprobe::TuiProbe::wait_for` or
+`wait_for_screen`; expected snapshots do not control interaction timing.
+Full-screen text and regex queries check labels together with their values,
+exact match counts, and selected text's terminal attributes. Style conditions
+apply to every matched cell; colors and other unspecified attributes may vary.
+Compile regexes before polling and construct queries inside `wait_for_screen` so
+each query sees the latest frame. Avoid fixed row numbers for information that
+may move. Explicit layout requirements, such as aligned parameter inputs,
+compare relative positions instead. TUI subprocesses clear the host's `NO_COLOR`
+setting so style assertions run with a consistent terminal environment.
+
+Selected stable frames are checked with `insta::assert_snapshot!`, covering
+80×24, narrow terminals, navigation, watch, help, and overflowing tab strips.
+Keep these representative: specialized title, result, and parameter tests use
+queries instead of repeating whole-screen snapshots. Text snapshots do not
+capture colors or selection attributes. Service-table PID and fixture process
+fields are normalized without changing their terminal-column widths. D-Bus
+calls, property values, match rules, and captured clipboard commands verify
+effects independently of the snapshots. The delayed-reply fixture uses a release
+channel, so tab-switching scenarios do not depend on arbitrary sleeps.
 
 The container-copy scenario also executes its copied command with `busctl`,
 which must be available alongside `dbus-daemon` for this suite.
 
 [insta]: https://insta.rs
 
-When you **intentionally** change TUI rendering (layout, copy, colors), the
-snapshot tests fail — expected. Accept the new output:
+When you **intentionally** change a captured TUI layout or text, the snapshot
+tests fail — expected. Accept the new output:
 
 ```bash
 cargo install cargo-insta          # one-time install

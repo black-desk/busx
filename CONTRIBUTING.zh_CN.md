@@ -1,6 +1,7 @@
 <!--
 SPDX-FileCopyrightText: 2026 Chen Linxian <me@black-desk.cn>
 SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
+SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 
 SPDX-License-Identifier: MIT
 -->
@@ -84,16 +85,28 @@ TUI 渲染逻辑用 [`insta`][insta] 做快照测试，期望快照在
 `crates/busx/tests/snapshots/*.snap`。每个测试用 `tuiprobe`
 起一个真实终端，跑真正的 `busx`（连到 `testbus`
 私有 bus），驱动到目标状态后截屏——走完整条 `main` → CLI → crossterm → ratatui →
-`render` 管线。TUI 测试用 `tuiprobe::TuiProbe::wait_for`
-等待可见结果，不依赖期望快照控制交互时序。只对选定的稳定画面使用
-`insta::assert_snapshot!`，覆盖 80×24、窄屏、参数对齐、导航、监听、帮助和标签栏溢出。服务表格中的 PID 和测试进程名会归一化，保留终端列宽；另通过真实 D-Bus 调用、属性值、匹配规则和截获的剪贴板命令独立验证操作效果。延迟回复场景由 fixture 的释放通道控制，不依赖固定等待来安排标签切换。
+`render` 管线。TUI 测试用 `tuiprobe::TuiProbe::wait_for` 或
+`wait_for_screen` 等待可见结果，不依赖期望快照控制交互时序。
+全屏文字和正则查询检查标签与值的对应关系、准确匹配数量，以及选中文字的终端样式。
+样式条件要求所有匹配单元格都满足条件，未指定的样式和颜色可以变化。
+正则在轮询前编译，查询在 `wait_for_screen` 内构造，以读取最新画面。
+可移动的信息不固定行号；参数输入对齐等明确的布局要求使用相对位置检查。
+TUI 测试子进程会清除宿主的 `NO_COLOR` 设置，固定样式断言的终端环境。
+
+只对选定的稳定画面使用 `insta::assert_snapshot!`，覆盖
+80×24、窄屏、导航、监听、帮助和标签栏溢出。
+保持快照的代表性：标题、结果和参数专项测试使用查询，避免重复保存整屏快照。
+文字快照不记录颜色和选中样式。服务表格中的 PID
+和测试进程名会归一化，保留终端列宽；另通过真实 D-Bus
+调用、属性值、匹配规则和截获的剪贴板命令独立验证操作效果。
+延迟回复场景由 fixture 的释放通道控制，不依赖固定等待来安排标签切换。
 
 [insta]: https://insta.rs
 
 容器调用的复制用例还会用 `busctl` 执行复制的命令，因此本套测试除 `dbus-daemon`
 外还需要 `busctl`。
 
-当你**有意**改动 TUI 渲染（布局、文案、配色），快照测试会失败——这是预期的。接受新输出：
+当你**有意**改动快照覆盖的 TUI 布局或文案，快照测试会失败——这是预期的。接受新输出：
 
 ```bash
 cargo install cargo-insta          # 一次性安装
