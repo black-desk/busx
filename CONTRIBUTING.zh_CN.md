@@ -2,6 +2,7 @@
 SPDX-FileCopyrightText: 2026 Chen Linxian <me@black-desk.cn>
 SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
+SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 
 SPDX-License-Identifier: MIT
 -->
@@ -86,12 +87,18 @@ TUI 渲染逻辑用 [`insta`][insta] 做快照测试，期望快照在
 起一个真实终端，跑真正的 `busx`（连到 `testbus`
 私有 bus），驱动到目标状态后截屏——走完整条 `main` → CLI → crossterm → ratatui →
 `render` 管线。TUI 测试用 `tuiprobe::TuiProbe::wait_for` 或
-`wait_for_screen` 等待可见结果，不依赖期望快照控制交互时序。
+`wait_for_screen` 等待可见结果，布局快照另行等待归一化后的画面匹配期望内容。
 全屏文字和正则查询检查标签与值的对应关系、准确匹配数量，以及选中文字的终端样式。
 样式条件要求所有匹配单元格都满足条件，未指定的样式和颜色可以变化。
 正则在轮询前编译，查询在 `wait_for_screen` 内构造，以读取最新画面。
 可移动的信息不固定行号；参数输入对齐等明确的布局要求使用相对位置检查。
 TUI 测试子进程会清除宿主的 `NO_COLOR` 设置，固定样式断言的终端环境。
+
+快照使用 crates.io 上游版 `insta`，tuiprobe 不依赖 insta。
+`tests/tui_pty.rs` 的辅助函数读取一次命名文本快照，轮询归一化后的画面；
+匹配或超时后只调用一次 `insta::assert_snapshot!`，中间画面不产生待审核文件。
+新增或有意修改的布局会等待正常超时，再交给 insta 输出差异和生成待审核快照。
+这套辅助函数只支持本测试模块中的命名文件文本快照，不复刻 insta 的设置或自动命名。
 
 只对选定的稳定画面使用 `insta::assert_snapshot!`，覆盖
 80×24、窄屏、导航、监听、帮助和标签栏溢出。

@@ -2,6 +2,7 @@
 SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
+SPDX-FileCopyrightText: 2026 Chen Linxuan <me@black-desk.cn>
 
 SPDX-License-Identifier: MIT
 -->
@@ -98,15 +99,25 @@ real `busx` (on the `testbus` private bus) inside a real terminal from
 `tuiprobe`, drives it to the target state, then snapshots the screen —
 exercising the full `main` → CLI → crossterm → ratatui → `render` pipeline. TUI
 tests wait for visible outcomes with `tuiprobe::TuiProbe::wait_for` or
-`wait_for_screen`; expected snapshots do not control interaction timing.
-Full-screen text and regex queries check labels together with their values,
-exact match counts, and selected text's terminal attributes. Style conditions
-apply to every matched cell; colors and other unspecified attributes may vary.
-Compile regexes before polling and construct queries inside `wait_for_screen` so
-each query sees the latest frame. Avoid fixed row numbers for information that
-may move. Explicit layout requirements, such as aligned parameter inputs,
-compare relative positions instead. TUI subprocesses clear the host's `NO_COLOR`
-setting so style assertions run with a consistent terminal environment.
+`wait_for_screen`; layout snapshots separately wait for normalized screen
+contents to match. Full-screen text and regex queries check labels together with
+their values, exact match counts, and selected text's terminal attributes. Style
+conditions apply to every matched cell; colors and other unspecified attributes
+may vary. Compile regexes before polling and construct queries inside
+`wait_for_screen` so each query sees the latest frame. Avoid fixed row numbers
+for information that may move. Explicit layout requirements, such as aligned
+parameter inputs, compare relative positions instead. TUI subprocesses clear the
+host's `NO_COLOR` setting so style assertions run with a consistent terminal
+environment.
+
+Snapshots use upstream crates.io `insta`; tuiprobe does not depend on insta. The
+helper in `tests/tui_pty.rs` loads each named text snapshot once and polls
+normalized screen contents. It calls `insta::assert_snapshot!` only once, on a
+match or timeout, so intermediate frames create no pending files. New or
+intentionally changed layouts wait for the normal timeout before insta reports
+the diff and generates a pending snapshot. The helper supports only this test
+module's named file text snapshots, without reproducing insta settings or
+automatic naming.
 
 Selected stable frames are checked with `insta::assert_snapshot!`, covering
 80×24, narrow terminals, navigation, watch, help, and overflowing tab strips.

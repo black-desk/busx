@@ -1207,7 +1207,9 @@ dependencies = [
 
 [[package]]
 name = "insta"
-version = "1.48.0"
+version = "1.49.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b67d3d2e287e4b86c10b3f3b641033d1f89b74bdb39d05f34952e2b9a6fe21cd"
 dependencies = [
  "console",
  "once_cell",
@@ -2680,7 +2682,6 @@ name = "tuiprobe"
 version = "0.1.0"
 dependencies = [
  "alacritty_terminal",
- "insta",
  "portable-pty",
  "regex",
  "vte 0.15.0",
