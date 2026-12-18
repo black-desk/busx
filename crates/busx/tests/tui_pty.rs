@@ -127,18 +127,28 @@ fn open_service(probe: &mut TuiProbe, service: &str) {
     services(probe);
     filter(probe, service);
     key(probe, KeyCode::Enter);
+    // Narrow terminals show either the tree or the members, never both.
     probe
-        .wait_for(|s| s.contains("Navigation") && !s.contains("loading"))
+        .wait_for(|s| !s.contains("Services (") && !s.contains("loading"))
         .unwrap();
+}
+/// Returns to the object tree, which gives up focus once an interface opens.
+fn navigation_focus(probe: &mut TuiProbe) {
+    key(probe, KeyCode::Char('n'));
+    wait(probe, "h/l fold");
+}
+/// Leaves the browser from the tree or from an open interface.
+fn back_to_services(probe: &mut TuiProbe) {
+    navigation_focus(probe);
+    key(probe, KeyCode::Esc);
+    services(probe);
 }
 fn open_interface(probe: &mut TuiProbe) {
     open_interface_for(probe, SERVICE);
 }
+/// Opening a service shows its first interface, here the fixture's own.
 fn open_interface_for(probe: &mut TuiProbe, service: &str) {
     open_service(probe, service);
-    filter(probe, SERVICE);
-    key(probe, KeyCode::Down); // first matching object -> its interface
-    key(probe, KeyCode::Enter);
     probe
         .wait_for(|s| s.contains("Methods") && s.contains("counts") && !s.contains("loading"))
         .unwrap();
@@ -407,8 +417,7 @@ fn service_filter_matches_process_and_pid() {
         s.contains("Navigation") && s.contains("^ org.freedesktop.DBus ›") && !s.contains("loading")
     })
     .unwrap();
-    key(&mut p, KeyCode::Esc);
-    services(&mut p);
+    back_to_services(&mut p);
 
     // A query can match both service names (`org.busx.*`) and process names (`busx` on `:1.1`).
     filter(&mut p, "busx");
@@ -424,8 +433,7 @@ fn service_filter_matches_process_and_pid() {
 
     // Open a different service first so opening via PID proves the browser changed target.
     open_service(&mut p, SERVICE);
-    key(&mut p, KeyCode::Esc);
-    services(&mut p);
+    back_to_services(&mut p);
 
     // PID filtering matches exact and partial PIDs and opens the selected service.
     assert!(!busx_pid.contains(&daemon_pid) || !daemon_pid.contains(&busx_pid));
@@ -447,8 +455,7 @@ fn service_filter_matches_process_and_pid() {
                 && !s.contains("loading")
         })
         .unwrap();
-        key(&mut p, KeyCode::Esc);
-        services(&mut p);
+        back_to_services(&mut p);
     } else {
         key(&mut p, KeyCode::Esc);
         p.wait_for(|s| !s.contains("Filter /")).unwrap();
@@ -481,10 +488,9 @@ fn service_filter_matches_process_and_pid() {
     p.wait_for(|s| s.contains("org.freedesktop.DBus") && !s.contains("org.busx.Test"))
         .unwrap();
     key(&mut p, KeyCode::Enter);
-    p.wait_for(|s| {
-        s.contains("Navigation") && s.contains("^ org.freedesktop.DBus ›") && !s.contains("loading")
-    })
-    .unwrap();
+    // The breadcrumb is truncated at this width, so only check that it opened.
+    p.wait_for(|s| !s.contains("Services (") && s.contains("DBus") && !s.contains("loading"))
+        .unwrap();
 }
 
 struct DeepTree;
@@ -508,6 +514,7 @@ fn deep_navigation_preserves_parent_child_indentation() {
     }
     let mut p = spawn(&bus.address, 120, 24, None);
     open_service(&mut p, "org.busx.DeepTree");
+    navigation_focus(&mut p);
     wait(&mut p, "     ▾ /c");
     wait(&mut p, "      ▾ /d");
     wait(&mut p, "       ▾ /e");
@@ -568,10 +575,62 @@ fn navigation_marks_empty_leaves_and_folds_containers() {
 }
 
 #[test]
+fn opening_a_service_skips_objects_without_interfaces() {
+    let bus = testbus::bus_owned();
+    let conn = Builder::address(bus.address.as_str())
+        .unwrap()
+        .name("org.busx.LateInterface")
+        .unwrap()
+        .build()
+        .unwrap();
+    // Standard interfaces stay hidden, so these objects cannot be opened.
+    for path in ["/first", "/second/empty"] {
+        conn.object_server()
+            .at(path, zbus::fdo::Properties)
+            .unwrap();
+    }
+    conn.object_server().at("/second/leaf", DeepTree).unwrap();
+    let _standard_only = Builder::address(bus.address.as_str())
+        .unwrap()
+        .name("org.busx.StandardOnly")
+        .unwrap()
+        .build()
+        .unwrap();
+    _standard_only
+        .object_server()
+        .at("/only", zbus::fdo::Properties)
+        .unwrap();
+    let mut p = spawn(&bus.address, 80, 24, None);
+
+    // The members of the first openable object appear without picking a row.
+    open_service(&mut p, "org.busx.LateInterface");
+    wait(&mut p, "Ping");
+    expect_matches(
+        &mut p,
+        r"org\.busx\.LateInterface › /second/leaf › org\.busx\.D",
+        1,
+        None,
+    );
+    // The skipped rows remain in the tree below the opened one.
+    navigation_focus(&mut p);
+    expect_matches(&mut p, r"· /first", 1, None);
+    expect_matches(&mut p, r"· /empty", 1, None);
+    expect_matches(&mut p, r"@ org\.busx\.D", 1, Some(Style::Inverse));
+    back_to_services(&mut p);
+
+    // A service with nothing to open keeps the tree and explains why.
+    open_service(&mut p, "org.busx.StandardOnly");
+    wait(&mut p, "No object has a visible interface");
+    expect_matches(&mut p, r"· /only", 1, None);
+    assert!(!p.contains("Ping"));
+}
+
+#[test]
 fn navigation_divider_can_be_dragged_and_clamps_to_both_panes() {
     let bus = testbus::bus_owned();
     let mut p = spawn(&bus.address, 100, 24, None);
     open_service(&mut p, SERVICE);
+    navigation_focus(&mut p);
     let divider = |width: usize| format!("{}┐┌", "─".repeat(width - 12));
     // A third of 100 columns by default.
     wait(&mut p, &divider(33));
@@ -870,9 +929,6 @@ fn browser_titles_show_full_names_and_keep_mouse_targets_aligned() {
         header.contains("org.example.Test") && !header.contains("org.busx.Test")
     })
     .unwrap();
-    filter(&mut p, "org.example.UnrelatedNamespace");
-    key(&mut p, KeyCode::Down);
-    key(&mut p, KeyCode::Enter);
     wait(&mut p, "foreign-interface");
     assert!(p.contains("org.example.Test"));
     text(&mut p, "n");
@@ -1134,6 +1190,9 @@ fn bus_picker_dropdown_overlays_the_page_and_outside_clicks_preserve_focus() {
     assert!(!p.contains("Bus▾"));
     text(&mut p, "b");
     p.wait_for(|s| !s.contains("Bus · current tab")).unwrap();
+    // Leaving an open interface first returns to its tree.
+    key(&mut p, KeyCode::Esc);
+    wait(&mut p, "h/l fold");
     key(&mut p, KeyCode::Esc);
     services(&mut p);
     let (x, y) = location(&p, "Bus▾");
@@ -1457,9 +1516,6 @@ fn ui_fixture(address: &str) -> (Connection, flume::Receiver<()>, flume::Sender<
 
 fn open_ui_interface(p: &mut TuiProbe) {
     open_service(p, "org.busx.UiFixture");
-    filter(p, "org.busx.UiFixture");
-    key(p, KeyCode::Down);
-    key(p, KeyCode::Enter);
     p.wait_for(|s| s.contains("Ready") && s.contains("Methods") && !s.contains("loading"))
         .unwrap();
 }
@@ -1488,9 +1544,6 @@ fn mouse_filter_cursor_stays_in_services_navigation_and_members() {
     insert_in_filter(&mut p, "ScrollA", 2);
     open_service(&mut p, "org.busx.UiFixture");
     insert_in_filter(&mut p, "org.busx.UiFixture", 9);
-    filter(&mut p, "org.busx.UiFixture");
-    key(&mut p, KeyCode::Down);
-    key(&mut p, KeyCode::Enter);
     wait(&mut p, "Ready");
     let (x, y) = location(&p, "Methods");
     p.mouse_click(x, y, MouseButton::Left).unwrap();
@@ -1542,6 +1595,8 @@ fn mouse_narrow_navigation_opens_members_and_preserves_parameter_drafts() {
     let (_fixture, started, _release) = ui_fixture(&bus.address);
     let mut p = spawn(&bus.address, 64, 24, None);
     open_service(&mut p, "org.busx.UiFixture");
+    // The interface is open already; return to the tree to pick it by mouse.
+    navigation_focus(&mut p);
     filter(&mut p, "org.busx.UiFixture");
     let (x, y) = location(&p, "@ org.busx.UiFixture");
     p.mouse_click(x, y, MouseButton::Left).unwrap();

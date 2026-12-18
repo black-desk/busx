@@ -80,22 +80,36 @@ fn update_message(state: &mut State, msg: Msg) -> Option<Effect> {
         }
         Msg::Objects(id, result) => {
             let show_standard = state.show_standard_interfaces;
-            if let Some(browser) = state
+            let index = state
                 .tabs
-                .iter_mut()
-                .filter_map(|tab| tab.browser.as_mut())
-                .find(|browser| browser.tree_request == id)
-            {
-                browser.tree_loading = false;
-                match result {
-                    Ok(root) => {
-                        browser.objects = navigation_objects(root, show_standard);
-                        browser.nav_selected = browser
-                            .nav_selected
-                            .min(browser.navigation("").len().saturating_sub(1));
-                        browser.error = None;
-                    }
-                    Err(error) => browser.error = Some(error),
+                .iter()
+                .position(|tab| tab.browser.as_ref().is_some_and(|b| b.tree_request == id))?;
+            let request = state.request_id();
+            let tab = &mut state.tabs[index];
+            let browser = tab.browser.as_mut()?;
+            browser.tree_loading = false;
+            match result {
+                Ok(root) => {
+                    browser.objects = navigation_objects(root, show_standard);
+                    browser.nav_selected = browser
+                        .nav_selected
+                        .min(browser.navigation("").len().saturating_sub(1));
+                    browser.error = None;
+                }
+                Err(error) => browser.error = Some(error),
+            }
+            // Until an interface is chosen, the member pane has nothing to
+            // show, so the first one is opened; objects without a visible
+            // interface, such as plain containers, are skipped.
+            if browser.error.is_none() && browser.context.interface.is_empty() {
+                let rows = browser.navigation("");
+                if let Some(position) = rows
+                    .iter()
+                    .position(|row| matches!(row, NavRow::Interface(..)))
+                    && let NavRow::Interface(object, interface) = rows[position]
+                {
+                    browser.nav_selected = position;
+                    return load_interface(tab, request, object, interface);
                 }
             }
             None
@@ -545,11 +559,10 @@ fn open_service(state: &mut State) -> Option<Effect> {
 }
 
 fn open_navigation(state: &mut State) -> Option<Effect> {
-    let id = state.request_id();
     let query = state.query().to_string();
     let browser = state.browser.as_mut()?;
     let row = *browser.navigation(&query).get(browser.nav_selected)?;
-    let (object, interface) = match row {
+    let row = match row {
         NavRow::Object(index) => {
             let object = browser.objects.get_mut(index)?;
             if object.expandable {
@@ -559,12 +572,9 @@ fn open_navigation(state: &mut State) -> Option<Effect> {
             clear_filter(state);
             return None;
         }
-        NavRow::Interface(object, interface) => {
+        NavRow::Interface(object, _) => {
             browser.reveal_object(object, true);
-            (
-                browser.objects[object].path.clone(),
-                browser.objects[object].interfaces[interface].clone(),
-            )
+            row
         }
     };
     browser.nav_selected = browser
@@ -572,6 +582,21 @@ fn open_navigation(state: &mut State) -> Option<Effect> {
         .iter()
         .position(|candidate| *candidate == row)
         .unwrap_or(0);
+    let NavRow::Interface(object, interface) = row else {
+        return None;
+    };
+    let id = state.request_id();
+    load_interface(&mut state.tabs[state.active_tab], id, object, interface)
+}
+
+/// Shows the members of an already selected interface row, in the foreground
+/// or in the tab that owns it.
+fn load_interface(tab: &mut Tab, id: u64, object: usize, interface: usize) -> Option<Effect> {
+    let browser = tab.browser.as_mut()?;
+    let (object, interface) = (
+        browser.objects[object].path.clone(),
+        browser.objects[object].interfaces[interface].clone(),
+    );
     browser.context.object = object;
     browser.context.interface = interface;
     browser.interface_request = id;
@@ -586,8 +611,8 @@ fn open_navigation(state: &mut State) -> Option<Effect> {
     browser.editor = Editor::default();
     browser.focus = Focus::Members;
     let context = browser.context.clone();
-    state.filter = None;
-    Some(Effect::Interface(id, state.id, context))
+    tab.filter = None;
+    Some(Effect::Interface(id, tab.id, context))
 }
 
 fn fetch_properties(state: &mut State) -> Option<Effect> {
