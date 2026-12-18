@@ -573,8 +573,9 @@ fn navigation_divider_can_be_dragged_and_clamps_to_both_panes() {
     let mut p = spawn(&bus.address, 100, 24, None);
     open_service(&mut p, SERVICE);
     let divider = |width: usize| format!("{}┐┌", "─".repeat(width - 12));
-    wait(&mut p, &divider(25));
-    p.mouse_drag((24, 10), (39, 10)).unwrap();
+    // A third of 100 columns by default.
+    wait(&mut p, &divider(33));
+    p.mouse_drag((32, 10), (39, 10)).unwrap();
     wait(&mut p, &divider(40));
     p.mouse_drag((39, 10), (99, 10)).unwrap();
     wait(&mut p, &divider(76));
@@ -1635,7 +1636,17 @@ fn mouse_selection_inputs_and_wheel_keep_focus_at_the_pointer_target() {
     wait(&mut p, "beYZ!ta");
     assert!(p.contains("alXpha"));
     assert!(started.try_recv().is_err());
-    let (x, y) = location(&p, "@ …busx.UiFixture");
+    // The tree elides the front of names that do not fit.
+    let (x, y) = p
+        .screen_contents()
+        .lines()
+        .enumerate()
+        .find_map(|(row, line)| {
+            line.strip_prefix('│')
+                .and_then(|rest| rest.find("busx.UiFixture"))
+                .map(|offset| (1 + offset as u16, row as u16))
+        })
+        .unwrap();
     p.mouse_click(x, y, MouseButton::Left).unwrap();
     p.mouse_click(x, y, MouseButton::Left).unwrap();
     wait(&mut p, "h/l fold");

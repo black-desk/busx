@@ -306,7 +306,8 @@ impl State {
 }
 
 pub struct Browser {
-    pub navigation_width: u16,
+    /// User-set width from dragging the divider; `None` follows the terminal width.
+    pub navigation_width: Option<u16>,
     pub context: Context,
     pub objects: Vec<NavObject>,
     pub nav_selected: usize,
@@ -327,9 +328,17 @@ pub struct Browser {
 }
 
 impl Browser {
+    /// The tree needs little room, so it takes a third of the terminal by
+    /// default, leaving the rest to the member and value panes.
+    pub fn navigation_width(&self, terminal: u16) -> u16 {
+        self.navigation_width
+            .unwrap_or(terminal / 3)
+            .clamp(12, terminal - 24)
+    }
+
     pub fn new(service: String, request: u64) -> Self {
         Self {
-            navigation_width: 25,
+            navigation_width: None,
             context: Context {
                 service,
                 ..Context::default()
