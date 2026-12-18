@@ -463,12 +463,12 @@ fn workspace(
         return;
     }
     if browser.context.interface.is_empty() {
-        let row = browser.navigation("").get(browser.nav_selected).copied();
-        let text = match row {
-            Some(NavRow::Object(index)) => format!("{}\n\n{} interface(s)\n\nExpand the object and select an interface.\nEnter opens its members.", browser.objects[index].path, browser.objects[index].interfaces.len()),
-            Some(NavRow::Interface(object, interface)) => format!("{}\n\n{}\n\nEnter opens properties, methods and signals.", browser.objects[object].path, browser.objects[object].interfaces[interface]),
-            None if browser.tree_loading => "Loading service objects...".into(),
-            _ => "No visible objects or interfaces.\n\nUse --show-standard-interfaces to include\nstandard D-Bus interfaces.".into(),
+        // A service opens its first interface by itself, so this pane only
+        // waits for the tree or explains that nothing can be opened.
+        let text = if browser.tree_loading {
+            "Loading service objects..."
+        } else {
+            "No object has a visible interface.\n\nUse --show-standard-interfaces to include\nstandard D-Bus interfaces."
         };
         frame.render_widget(
             Paragraph::new(text)
