@@ -366,8 +366,11 @@ fn service_filter_scroll_refresh_and_mouse() {
     wait(&mut p, "> :1.");
     text(&mut p, "gg");
     wait(&mut p, "> org.busx.ScrollA");
+    // The wheel scrolls the service list without moving the selection.
     p.mouse_scroll(5, 5, ScrollDirection::Down).unwrap();
-    wait(&mut p, "> org.busx.ScrollB");
+    p.wait_for(|s| !s.contains("org.busx.ScrollA")).unwrap();
+    p.mouse_scroll(5, 5, ScrollDirection::Up).unwrap();
+    wait(&mut p, "> org.busx.ScrollA");
     conn.request_name("org.busx.AddedAfterStartup").unwrap();
     text(&mut p, "r");
     wait(&mut p, "org.busx.AddedAfterStartup");

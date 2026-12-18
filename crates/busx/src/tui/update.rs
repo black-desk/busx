@@ -1450,36 +1450,24 @@ fn mouse_scroll(state: &mut State, event: MouseEvent, target: ClickTarget) -> Op
     let down = event.kind == MouseEventKind::ScrollDown;
     let key = if down { KeyCode::Down } else { KeyCode::Up };
     match target {
+        // The service list shares its viewport with navigation. The wheel moves
+        // the viewport and leaves the selection alone, as in every other list;
+        // the next keyboard movement brings the selection back into view.
         ClickTarget::Service(_) | ClickTarget::ServicesPane => {
-            if state.filter.is_some() {
-                move_filtered(state, if down { 1 } else { -1 });
-            } else {
-                let count = state.services.len();
-                move_index(
-                    &mut state.service_selected,
-                    count,
-                    if down { 1 } else { -1 },
-                );
-            }
-            state.follow_selection[0] = true;
+            scroll_pane(state, 0, down);
         }
         ClickTarget::Navigation(..)
         | ClickTarget::NavigationPane
         | ClickTarget::Member(_)
         | ClickTarget::MembersPane
-        | ClickTarget::Category(_) => {
-            let navigation = matches!(
+        | ClickTarget::Category(_) => scroll_pane(
+            state,
+            usize::from(!matches!(
                 target,
                 ClickTarget::Navigation(..) | ClickTarget::NavigationPane
-            );
-            let pane = usize::from(!navigation);
-            state.follow_selection[pane] = false;
-            state.scroll[pane] = if down {
-                state.scroll[pane].saturating_add(1)
-            } else {
-                state.scroll[pane].saturating_sub(1)
-            };
-        }
+            )),
+            down,
+        ),
         ClickTarget::Result => {
             let browser = state.browser.as_mut()?;
             if let Some(outcome) = &browser.editor.outcome {
@@ -1495,6 +1483,16 @@ fn mouse_scroll(state: &mut State, event: MouseEvent, target: ClickTarget) -> Op
         _ => {}
     }
     None
+}
+
+/// Rendering clamps the offset to what the list can actually scroll.
+fn scroll_pane(state: &mut State, pane: usize, down: bool) {
+    state.follow_selection[pane] = false;
+    state.scroll[pane] = if down {
+        state.scroll[pane].saturating_add(1)
+    } else {
+        state.scroll[pane].saturating_sub(1)
+    };
 }
 
 fn position_input(input: &mut tui_input::Input, column: u16, width: u16) {
