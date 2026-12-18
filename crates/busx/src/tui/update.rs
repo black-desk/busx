@@ -1492,11 +1492,13 @@ fn mouse(state: &mut State, event: MouseEvent) -> Option<Effect> {
         match event.kind {
             MouseEventKind::Drag(MouseButton::Left) => {
                 if let Some(browser) = state.browser.as_mut() {
-                    browser.navigation_width = event
-                        .column
-                        .saturating_sub(area.x)
-                        .saturating_add(offset)
-                        .clamp(12, area.width - 24);
+                    browser.navigation_width = Some(
+                        event
+                            .column
+                            .saturating_sub(area.x)
+                            .saturating_add(offset)
+                            .clamp(12, area.width - 24),
+                    );
                 }
                 return None;
             }
@@ -1585,11 +1587,7 @@ fn mouse(state: &mut State, event: MouseEvent) -> Option<Effect> {
             }
         }
         ClickTarget::NavigationDivider(area) => {
-            let width = state
-                .browser
-                .as_ref()?
-                .navigation_width
-                .clamp(12, area.width - 24);
+            let width = state.browser.as_ref()?.navigation_width(area.width);
             state.navigation_drag = Some((area, (area.x + width).saturating_sub(event.column)));
         }
         ClickTarget::Filter => {

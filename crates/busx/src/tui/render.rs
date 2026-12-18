@@ -305,7 +305,7 @@ fn browser_view(
 ) {
     if area.width >= 80 {
         let [nav, content] = Layout::horizontal([
-            Constraint::Length(browser.navigation_width.clamp(12, area.width - 24)),
+            Constraint::Length(browser.navigation_width(area.width)),
             Constraint::Min(24),
         ])
         .areas(area);
